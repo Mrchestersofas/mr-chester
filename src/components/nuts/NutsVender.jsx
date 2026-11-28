@@ -3,9 +3,13 @@ import { CARAMELO, pesos, colorNuez, Modal } from '@/lib/nuts'
 
 /* POS de la tienda: productos con foto, se tocan para agregarlos y se cobra con el medio de pago.
    Al cobrar, el sistema descuenta los gramos de las bandejas (lotes) de cada nuez, de la más vieja a la más nueva;
-   si el producto ya estaba armado (unidades listas), sale de ahí. */
+   si el producto ya estaba armado (unidades listas), sale de ahí.
+   El cliente es opcional: si deja su correo, le llega un correo de agradecimiento apenas compra. */
 
 const MEDIOS = [['Efectivo', '💵'], ['Datáfono', '💳'], ['Transferencia', '📲'], ['Rappi', '🛵']]
+const VACIO = { cedula: '', nombre: '', telefono: '', email: '' }
+const correoOk = t => !t || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t.trim())
+const credenciales = () => { try { return JSON.parse(localStorage.getItem('nuts') || 'null') } catch (e) { return null } }
 
 export default function NutsVender({ datos, rpc }) {
   const nombreNuez = id => datos.nueces.find(n => n.id === id)?.nombre || ''
@@ -16,6 +20,9 @@ export default function NutsVender({ datos, rpc }) {
   const [abierto, setAbierto] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState(null)
+  const [cliente, setCliente] = useState(VACIO)
+  const [verCliente, setVerCliente] = useState(false)
+  const [conocido, setConocido] = useState(null)
 
   const items = Object.entries(carrito).map(([id, cant]) => ({ p: productos.find(x => x.id === id), cant })).filter(x => x.p)
   const total = items.reduce((a, x) => a + x.p.precio * x.cant, 0)
@@ -23,15 +30,37 @@ export default function NutsVender({ datos, rpc }) {
   const sumar = (id, d) => setCarrito(c => { const n = (c[id] || 0) + d; const o = { ...c }; if (n > 0) o[id] = n; else delete o[id]; return o })
   const vis = productos.filter(p => cat === 'Todos' || (p.categoria || 'Otros') === cat)
 
+  // Si el cliente ya compró antes, al escribir la cédula, el teléfono o el correo se llenan solos los demás datos
+  async function buscar(valor) {
+    if (!valor || valor.trim().length < 5) return
+    try {
+      const c = await rpc('nuts_buscar_cliente', { p_q: valor })
+      if (c) { setCliente(x => ({ cedula: x.cedula || c.cedula || '', nombre: x.nombre || c.nombre || '', telefono: x.telefono || c.telefono || '', email: x.email || c.email || '' })); setConocido(c) }
+    } catch (e) {}
+  }
+
   async function cobrar(medio) {
+    if (!correoOk(cliente.email)) { setAviso({ ok: false, t: 'Revisa el correo del cliente.' }); return }
     setOcupado(true)
     try {
-      await rpc('nuts_vender', { p_items: items.map(x => ({ id: x.p.id, cant: x.cant })), p_medio: medio })
-      setCarrito({}); setAbierto(false); setAviso({ ok: true, t: `✓ Venta de ${pesos(total)} · ${medio}` })
-      setTimeout(() => setAviso(null), 3500)
+      const hayCliente = Object.values(cliente).some(v => v.trim())
+      const r = await rpc('nuts_vender', { p_items: items.map(x => ({ id: x.p.id, cant: x.cant })), p_medio: medio, p_cliente: hayCliente ? cliente : null })
+      const nombre = cliente.nombre.trim().split(' ')[0]
+      if (r?.correo) {
+        const c = credenciales()
+        if (c) fetch('/api/nuts-gracias', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ u: c.u, k: c.k, venta: r.venta }) }).catch(() => {})
+      }
+      setCarrito({}); setAbierto(false); setCliente(VACIO); setVerCliente(false); setConocido(null)
+      setAviso({ ok: true, t: `✓ Venta de ${pesos(total)} · ${medio}${nombre ? ' · ' + nombre : ''}${r?.correo ? ' · ✉️ le llega el correo' : ''}` })
+      setTimeout(() => setAviso(null), 4500)
     } catch (e) { setAviso({ ok: false, t: e.message }) }
     setOcupado(false)
   }
+  const campo = (k, l, extra = {}) => (
+    <label className='block text-xs font-semibold text-gray-600'>{l}
+      <input value={cliente[k]} onChange={e => setCliente(x => ({ ...x, [k]: e.target.value }))} className='w-full mt-1' style={{ fontSize: 16, padding: 10 }} {...extra} />
+    </label>
+  )
 
   return (
     <div className='space-y-4'>
@@ -92,6 +121,19 @@ export default function NutsVender({ datos, rpc }) {
             ))}
           </div>
           <div className='flex justify-between text-xl font-bold border-t pt-3'><span>Total</span><span>{pesos(total)}</span></div>
+          {!verCliente ? (
+            <button onClick={() => setVerCliente(true)} className='w-full rounded-xl py-3 font-semibold border-2 border-dashed' style={{ borderColor: '#E7D9C6', color: CARAMELO }}>👤 Agregar cliente (opcional)</button>
+          ) : (
+            <div className='rounded-xl p-3 space-y-2' style={{ background: '#FBF4EA' }}>
+              <div className='flex justify-between items-center'><span className='font-semibold'>👤 Cliente</span><button onClick={() => { setVerCliente(false); setCliente(VACIO); setConocido(null) }} className='text-xs underline text-gray-500'>Quitar</button></div>
+              {conocido && <p className='text-xs font-semibold' style={{ color: '#1F6B3F' }}>💛 Ya nos conoce · {conocido.compras} {conocido.compras === 1 ? 'compra' : 'compras'}</p>}
+              {campo('cedula', 'Cédula', { inputMode: 'numeric', onBlur: e => buscar(e.target.value) })}
+              {campo('nombre', 'Nombre', { autoCapitalize: 'words' })}
+              {campo('telefono', 'Teléfono', { type: 'tel', inputMode: 'tel', onBlur: e => !conocido && buscar(e.target.value) })}
+              {campo('email', 'Correo (le llega un mensaje de agradecimiento)', { type: 'email', inputMode: 'email', autoCapitalize: 'none', onBlur: e => !conocido && buscar(e.target.value) })}
+              {!correoOk(cliente.email) && <p className='text-xs' style={{ color: '#9B1C1C' }}>Ese correo parece incompleto.</p>}
+            </div>
+          )}
           <div className='text-sm font-semibold'>¿Cómo pagó?</div>
           <div className='grid grid-cols-2 gap-2'>
             {MEDIOS.map(([m, ic]) => <button key={m} disabled={!items.length || ocupado} onClick={() => cobrar(m)} className='rounded-xl py-4 font-bold text-white disabled:opacity-40 flex flex-col items-center gap-1' style={{ background: CARAMELO }}><span className='text-2xl'>{ic}</span>{m}</button>)}
