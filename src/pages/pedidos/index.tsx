@@ -16,6 +16,35 @@ const ESTADOS: { value: string; label: string }[] = [
   { value: 'entregado',      label: 'Entregado' },
 ]
 
+// Filtros: la tela se guarda como "Asia Novo Bic Camel"; aquí se separa en tela ("Asia Novo Bic") y color ("Camel")
+const FAMILIAS_TELA = ['Asia Novo Bic', 'Asia GTI', 'Terciopelo', 'Pacifik', 'Prana', 'Pranna']
+const limpio = (t: any) => String(t || '').trim().replace(/\s+/g, ' ')
+const titulo = (t: string) => t.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())
+function partirTela(m: any): { tela: string, color: string } {
+  const t = limpio(m)
+  if (!t || t === '.' || /^pendiente$/i.test(t)) return { tela: 'Sin definir', color: 'Sin definir' }
+  const fam = FAMILIAS_TELA.find(f => t.toLowerCase().startsWith(f.toLowerCase() + ' ') || t.toLowerCase() === f.toLowerCase())
+  if (fam) {
+    const nombre = fam === 'Pranna' ? 'Prana' : fam
+    return { tela: nombre, color: titulo(t.slice(fam.length).trim()) || 'Sin color' }
+  }
+  const partes = t.split(' ')
+  return partes.length > 1 ? { tela: titulo(partes.slice(0, -1).join(' ')), color: titulo(partes[partes.length - 1]) } : { tela: titulo(t), color: 'Sin color' }
+}
+const EN_PRODUCCION = ['estructura', 'tapizado', 'costura', 'control_calidad']
+const VISTAS: [string, string][] = [['activos', 'Activos'], ['pendiente', 'Pendientes'], ['produccion', 'En producción'], ['listo', 'Listos'], ['entregado', 'Entregados'], ['todos', 'Todos']]
+function enVista(estado: string, vista: string) {
+  if (vista === 'todos') return true
+  if (vista === 'activos') return estado !== 'entregado' && estado !== 'cancelado'
+  if (vista === 'produccion') return EN_PRODUCCION.includes(estado)
+  return estado === vista
+}
+function opciones(lista: string[]) {
+  const n: Record<string, number> = {}
+  lista.forEach(v => { n[v] = (n[v] || 0) + 1 })
+  return Object.keys(n).sort((a, b) => a.localeCompare(b, 'es')).map(v => ({ v, n: n[v] }))
+}
+
 function semaforo(fechaEntrega: string, estado: string) {
   if (estado === 'entregado') return null
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
@@ -30,7 +59,11 @@ export default function Pedidos() {
   const [pedidos, setPedidos] = useState<Pedido[]>([])
   const [loading, setLoading] = useState(true)
   const [busqueda, setBusqueda] = useState('')
-  const [filtroEstado, setFiltroEstado] = useState('')
+  const [vista, setVista] = useState('activos')
+  const [fRef, setFRef] = useState('')
+  const [fTela, setFTela] = useState('')
+  const [fColor, setFColor] = useState('')
+  const [soloVencidos, setSoloVencidos] = useState(false)
   const [eliminando, setEliminando] = useState<string | null>(null)
   const [confirmar, setConfirmar] = useState<Pedido | null>(null)
   const [novedadesDe, setNovedadesDe] = useState<Pedido | null>(null)
@@ -42,19 +75,33 @@ export default function Pedidos() {
       .from('pedidos')
       .select('*, cliente:clientes(*)')
       .order('fecha_entrega', { ascending: true })
-    if (filtroEstado) q = q.eq('estado', filtroEstado)
     const { data } = await q
     setPedidos(data || [])
     setLoading(false)
   }
 
-  useEffect(() => { cargar() }, [filtroEstado])
+  useEffect(() => { cargar() }, [])
 
-  const filtrados = pedidos.filter(p =>
-    p.numero.toLowerCase().includes(busqueda.toLowerCase()) ||
-    p.tipo_sofa.toLowerCase().includes(busqueda.toLowerCase()) ||
-    (p.cliente as any)?.nombre?.toLowerCase().includes(busqueda.toLowerCase())
-  )
+  // Cada filtro muestra solo las opciones que existen con los demás filtros puestos
+  const hoyIso = new Date().toISOString().slice(0, 10)
+  const datosFiltro = pedidos.map(p => ({ p, ref: limpio(p.tipo_sofa), ...partirTela(p.material) }))
+  const pasa = (x: any, sin = '') => {
+    const b = busqueda.toLowerCase()
+    return enVista(x.p.estado, vista)
+      && (!fRef || sin === 'ref' || x.ref === fRef)
+      && (!fTela || sin === 'tela' || x.tela === fTela)
+      && (!fColor || sin === 'color' || x.color === fColor)
+      && (!soloVencidos || (x.p.estado !== 'entregado' && String(x.p.fecha_entrega).slice(0, 10) < hoyIso))
+      && (!b || x.p.numero.toLowerCase().includes(b) || x.p.tipo_sofa.toLowerCase().includes(b) || (x.p.cliente as any)?.nombre?.toLowerCase().includes(b) || String(x.p.material || '').toLowerCase().includes(b))
+  }
+  const optRef = opciones(datosFiltro.filter(x => pasa(x, 'ref')).map(x => x.ref))
+  const optTela = opciones(datosFiltro.filter(x => pasa(x, 'tela')).map(x => x.tela))
+  const optColor = opciones(datosFiltro.filter(x => pasa(x, 'color')).map(x => x.color))
+  const filtrados = datosFiltro.filter(x => pasa(x)).map(x => x.p)
+  const sofas = filtrados.reduce((a, p) => a + Number(p.cantidad || 1), 0)
+  const conteoVista = (v: string) => datosFiltro.filter(x => enVista(x.p.estado, v) && (!fRef || x.ref === fRef) && (!fTela || x.tela === fTela) && (!fColor || x.color === fColor)).length
+  const hayFiltros = !!(fRef || fTela || fColor || soloVencidos || busqueda || vista !== 'activos')
+  function limpiar() { setFRef(''); setFTela(''); setFColor(''); setSoloVencidos(false); setBusqueda(''); setVista('activos') }
 
   // Pedidos de una misma compra (varios productos) comparten "grupo" = número del primero
   const tamGrupo: Record<string, number> = {}
@@ -128,24 +175,41 @@ export default function Pedidos() {
         </Link>
       </div>
 
-      <div className="flex gap-3 mb-5">
-        <div className="relative flex-1">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Buscar por número, producto o cliente..."
-            className="pl-9"
-            value={busqueda}
-            onChange={e => setBusqueda(e.target.value)}
-          />
+      <div className="space-y-3 mb-5">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {VISTAS.map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setVista(k)}
+              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium border transition-colors ${vista === k ? 'bg-purple-700 text-white border-purple-700' : 'bg-white text-gray-700 border-gray-200 hover:border-purple-300'}`}>
+              {l} <span className={vista === k ? 'opacity-80' : 'text-gray-400'}>{conteoVista(k)}</span>
+            </button>
+          ))}
         </div>
-        <select
-          value={filtroEstado}
-          onChange={e => setFiltroEstado(e.target.value)}
-          className="w-48"
-        >
-          {ESTADOS.map(e => <option key={e.value} value={e.value}>{e.label}</option>)}
-        </select>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input type="text" placeholder="Buscar número, cliente…" className="pl-9" value={busqueda} onChange={e => setBusqueda(e.target.value)} aria-label="Buscar" />
+          </div>
+          <select value={fRef} onChange={e => setFRef(e.target.value)} aria-label="Referencia">
+            <option value="">Todas las referencias</option>
+            {optRef.map(o => <option key={o.v} value={o.v}>{o.v} ({o.n})</option>)}
+            {fRef && !optRef.some(o => o.v === fRef) && <option value={fRef}>{fRef} (0)</option>}
+          </select>
+          <select value={fTela} onChange={e => { setFTela(e.target.value); setFColor('') }} aria-label="Tela">
+            <option value="">Todas las telas</option>
+            {optTela.map(o => <option key={o.v} value={o.v}>{o.v} ({o.n})</option>)}
+            {fTela && !optTela.some(o => o.v === fTela) && <option value={fTela}>{fTela} (0)</option>}
+          </select>
+          <select value={fColor} onChange={e => setFColor(e.target.value)} aria-label="Color">
+            <option value="">Todos los colores</option>
+            {optColor.map(o => <option key={o.v} value={o.v}>{o.v} ({o.n})</option>)}
+            {fColor && !optColor.some(o => o.v === fColor) && <option value={fColor}>{fColor} (0)</option>}
+          </select>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" style={{ width: 'auto' }} checked={soloVencidos} onChange={e => setSoloVencidos(e.target.checked)} /> Solo vencidos 🔴</label>
+          {hayFiltros && <button type="button" onClick={limpiar} className="text-purple-700 underline">Limpiar filtros</button>}
+          <span className="ml-auto font-medium text-gray-700">{sofas} {sofas === 1 ? 'sofá' : 'sofás'} en {filtrados.length} {filtrados.length === 1 ? 'pedido' : 'pedidos'}</span>
+        </div>
       </div>
 
       <div className="card p-0 overflow-x-auto">
@@ -165,7 +229,7 @@ export default function Pedidos() {
                 <th>Pedido</th>
                 <th>Cliente</th>
                 <th>Producto</th>
-                <th>Material / Color</th>
+                <th>Tela / Color</th>
                 <th>Fecha pedido</th>
                 <th>Entrega</th>
                 <th>Prioridad</th>
@@ -193,7 +257,7 @@ export default function Pedidos() {
                       {(p as any).canal && <div className="text-xs text-gray-500">{({ tienda_85: 'Tienda 85', whatsapp: 'WhatsApp', instagram: 'Instagram', falabella: 'Falabella', web: 'Página web' } as any)[(p as any).canal] || (p as any).canal}</div>}
                     </td>
                     <td>{p.tipo_sofa}</td>
-                    <td className="text-gray-500">{p.material} / {p.color}</td>
+                    <td className="text-gray-500">{(() => { const t = partirTela(p.material); return <><div className="whitespace-nowrap">{t.tela}</div><div className="text-xs font-medium text-gray-700">{t.color}</div></> })()}</td>
                     <td className="text-sm text-gray-500">
                       {(p as any).fecha_pedido ? format(parseISO((p as any).fecha_pedido), 'dd/MM/yyyy') : '—'}
                     </td>
@@ -254,7 +318,7 @@ export default function Pedidos() {
           </table>
         )}
       </div>
-      <p className="text-xs text-gray-400 mt-3">{filtrados.length} pedidos</p>
+      <p className="text-xs text-gray-400 mt-3">{sofas} sofás en {filtrados.length} pedidos</p>
     </div>
   )
 }
