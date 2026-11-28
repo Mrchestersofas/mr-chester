@@ -45,6 +45,10 @@ function opciones(lista: string[]) {
   return Object.keys(n).sort((a, b) => a.localeCompare(b, 'es')).map(v => ({ v, n: n[v] }))
 }
 
+const pesos = (n: any) => '$' + Math.round(Number(n || 0)).toLocaleString('es-CO')
+const saldoDe = (p: any) => Math.max(0, Number(p.precio_venta || 0) - Number(p.abono || 0))
+const ETAPA: Record<string, string> = { pendiente: 'Pendiente', estructura: 'Estructura', tapizado: 'Tapizado', costura: 'Costura', control_calidad: 'Control calidad', listo: 'Listo', entregado: 'Entregado', cancelado: 'Cancelado' }
+
 function semaforo(fechaEntrega: string, estado: string) {
   if (estado === 'entregado') return null
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
@@ -82,6 +86,15 @@ export default function Pedidos() {
 
   useEffect(() => { cargar() }, [])
 
+  // La búsqueda encuentra por número, producto, tela, o por nombre, cédula o teléfono del cliente
+  const coincide = (p: any, b: string) => {
+    const c: any = p.cliente || {}
+    const digitos = b.replace(/\D/g, '')
+    return p.numero.toLowerCase().includes(b) || p.tipo_sofa.toLowerCase().includes(b) || String(p.material || '').toLowerCase().includes(b)
+      || String(c.nombre || '').toLowerCase().includes(b)
+      || (digitos.length >= 5 && (String(c.cedula || '').replace(/\D/g, '').includes(digitos) || String(c.telefono || '').replace(/\D/g, '').includes(digitos)))
+  }
+
   // Cada filtro muestra solo las opciones que existen con los demás filtros puestos
   const hoyIso = new Date().toISOString().slice(0, 10)
   const datosFiltro = pedidos.map(p => ({ p, ref: limpio(p.tipo_sofa), ...partirTela(p.material) }))
@@ -92,7 +105,7 @@ export default function Pedidos() {
       && (!fTela || sin === 'tela' || x.tela === fTela)
       && (!fColor || sin === 'color' || x.color === fColor)
       && (!soloVencidos || (x.p.estado !== 'entregado' && String(x.p.fecha_entrega).slice(0, 10) < hoyIso))
-      && (!b || x.p.numero.toLowerCase().includes(b) || x.p.tipo_sofa.toLowerCase().includes(b) || (x.p.cliente as any)?.nombre?.toLowerCase().includes(b) || String(x.p.material || '').toLowerCase().includes(b))
+      && (!b || coincide(x.p, b))
   }
   const optRef = opciones(datosFiltro.filter(x => pasa(x, 'ref')).map(x => x.ref))
   const optTela = opciones(datosFiltro.filter(x => pasa(x, 'tela')).map(x => x.tela))
@@ -100,6 +113,16 @@ export default function Pedidos() {
   const filtrados = datosFiltro.filter(x => pasa(x)).map(x => x.p)
   const sofas = filtrados.reduce((a, p) => a + Number(p.cantidad || 1), 0)
   const conteoVista = (v: string) => datosFiltro.filter(x => enVista(x.p.estado, v) && (!fRef || x.ref === fRef) && (!fTela || x.tela === fTela) && (!fColor || x.color === fColor)).length
+  const totVenta = filtrados.reduce((a, p) => a + Number(p.precio_venta || 0), 0)
+  const totAbono = filtrados.reduce((a, p) => a + Math.min(Number((p as any).abono || 0), Number(p.precio_venta || 0)), 0)
+  const totSaldo = filtrados.reduce((a, p) => a + saldoDe(p), 0)
+  // Al buscar un cliente: su resumen con TODOS sus pedidos (también los entregados), para ver recaudo y saldo completos
+  const b0 = busqueda.trim().toLowerCase()
+  const idsClientes = b0.length >= 3 ? Array.from(new Set(pedidos.filter(p => coincide(p, b0)).map((p: any) => p.cliente_id).filter(Boolean))) : []
+  const resumenClientes = idsClientes.length >= 1 && idsClientes.length <= 3 ? idsClientes.map(id => {
+    const suyos = pedidos.filter((p: any) => p.cliente_id === id && p.estado !== 'cancelado')
+    return { cliente: (suyos[0] as any)?.cliente || {}, pedidos: suyos }
+  }) : []
   const hayFiltros = !!(fRef || fTela || fColor || soloVencidos || busqueda || vista !== 'activos')
   function limpiar() { setFRef(''); setFTela(''); setFColor(''); setSoloVencidos(false); setBusqueda(''); setVista('activos') }
 
@@ -187,7 +210,7 @@ export default function Pedidos() {
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input type="text" placeholder="Buscar número, cliente…" className="pl-9" value={busqueda} onChange={e => setBusqueda(e.target.value)} aria-label="Buscar" />
+            <input type="text" placeholder="Buscar cliente, cédula, teléfono, pedido…" className="pl-9" value={busqueda} onChange={e => setBusqueda(e.target.value)} aria-label="Buscar" />
           </div>
           <select value={fRef} onChange={e => setFRef(e.target.value)} aria-label="Referencia">
             <option value="">Todas las referencias</option>
@@ -212,6 +235,16 @@ export default function Pedidos() {
         </div>
       </div>
 
+      {resumenClientes.map(r => <TarjetaCliente key={(r.cliente as any).id || (r.cliente as any).nombre} cliente={r.cliente} pedidos={r.pedidos} abrir={(p: any) => setEditando(p)} />)}
+
+      {filtrados.length > 0 && resumenClientes.length === 0 && (
+        <div className="grid grid-cols-3 gap-2 mb-4 text-center">
+          <div className="card py-3"><div className="text-xs text-gray-500">Total vendido</div><div className="text-lg font-semibold">{pesos(totVenta)}</div></div>
+          <div className="card py-3"><div className="text-xs text-gray-500">Recaudado</div><div className="text-lg font-semibold text-green-700">{pesos(totAbono)}</div></div>
+          <div className="card py-3"><div className="text-xs text-gray-500">Saldo por cobrar</div><div className={`text-lg font-semibold ${totSaldo > 0 ? 'text-red-600' : 'text-green-700'}`}>{pesos(totSaldo)}</div></div>
+        </div>
+      )}
+
       <div className="card p-0 overflow-x-auto">
         {loading ? (
           <p className="p-6 text-sm text-gray-400 text-center">Cargando...</p>
@@ -234,7 +267,7 @@ export default function Pedidos() {
                 <th>Entrega</th>
                 <th>Prioridad</th>
                 <th>Estado</th>
-                <th>Precio</th>
+                <th>Valor / Saldo</th>
                 <th>Avanzar etapa</th>
                 <th></th>
               </tr>
@@ -274,7 +307,11 @@ export default function Pedidos() {
                     </td>
                     <td><PrioridadBadge prioridad={p.prioridad} /></td>
                     <td><EstadoBadge estado={p.estado} /></td>
-                    <td className="font-medium">${Number(p.precio_venta).toLocaleString('es-CO')}</td>
+                    <td className="whitespace-nowrap">
+                      <div className="font-medium">{pesos(p.precio_venta)}</div>
+                      <div className="text-xs text-gray-500">Abonó {pesos(Math.min(Number((p as any).abono || 0), Number(p.precio_venta || 0)))}</div>
+                      {saldoDe(p) > 0 ? <div className="text-xs font-semibold text-red-600">Debe {pesos(saldoDe(p))}</div> : <div className="text-xs font-semibold text-green-700">✓ Pagado</div>}
+                    </td>
                     <td>
                       {p.estado !== 'entregado' && (
                         <select
@@ -319,6 +356,49 @@ export default function Pedidos() {
         )}
       </div>
       <p className="text-xs text-gray-400 mt-3">{sofas} sofás en {filtrados.length} pedidos</p>
+    </div>
+  )
+}
+
+/* Resumen de un cliente al buscarlo: cuánto ha comprado, cuánto ha pagado y cuánto debe, con todos sus pedidos */
+function TarjetaCliente({ cliente, pedidos, abrir }: { cliente: any, pedidos: any[], abrir: (p: any) => void }) {
+  const total = pedidos.reduce((a, p) => a + Number(p.precio_venta || 0), 0)
+  const abonado = pedidos.reduce((a, p) => a + Math.min(Number(p.abono || 0), Number(p.precio_venta || 0)), 0)
+  const saldo = pedidos.reduce((a, p) => a + saldoDe(p), 0)
+  const pct = total > 0 ? Math.round(abonado / total * 100) : 0
+  const entregados = pedidos.filter(p => p.estado === 'entregado').length
+  const tel = String(cliente.telefono || '').replace(/\D/g, '')
+  const telWa = tel.length === 10 ? '57' + tel : tel
+  return (
+    <div className="card mb-4 space-y-4" style={{ borderLeft: `4px solid ${saldo > 0 ? '#dc2626' : '#16a34a'}` }}>
+      <div className="flex flex-wrap justify-between items-start gap-3">
+        <div>
+          <div className="text-lg font-semibold">{cliente.nombre || 'Cliente'}</div>
+          <div className="text-sm text-gray-500">
+            {[cliente.cedula && `CC/NIT ${cliente.cedula}`, cliente.telefono, cliente.ciudad].filter(Boolean).join(' · ')}
+          </div>
+          <div className="text-sm text-gray-500">{pedidos.length} {pedidos.length === 1 ? 'pedido' : 'pedidos'} · {entregados} entregado{entregados === 1 ? '' : 's'}</div>
+        </div>
+        {telWa && <a className="btn" href={`https://wa.me/${telWa}`} target="_blank" rel="noreferrer">💬 WhatsApp</a>}
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-lg bg-gray-50 py-3"><div className="text-xs text-gray-500">Total compra</div><div className="text-xl font-semibold">{pesos(total)}</div></div>
+        <div className="rounded-lg bg-green-50 py-3"><div className="text-xs text-gray-500">Recaudado</div><div className="text-xl font-semibold text-green-700">{pesos(abonado)}</div></div>
+        <div className={`rounded-lg py-3 ${saldo > 0 ? 'bg-red-50' : 'bg-green-50'}`}><div className="text-xs text-gray-500">Saldo</div><div className={`text-xl font-semibold ${saldo > 0 ? 'text-red-600' : 'text-green-700'}`}>{saldo > 0 ? pesos(saldo) : '✓ $0'}</div></div>
+      </div>
+      <div>
+        <div className="h-2 rounded-full bg-gray-100 overflow-hidden"><div className="h-full bg-green-600" style={{ width: `${pct}%` }} /></div>
+        <div className="text-xs text-gray-500 mt-1">Ha pagado el {pct}%</div>
+      </div>
+      <div className="divide-y divide-gray-100 text-sm">
+        {pedidos.map(p => (
+          <button key={p.id} type="button" onClick={() => abrir(p)} className="w-full flex flex-wrap justify-between gap-2 py-2 text-left hover:bg-gray-50">
+            <span><b className="text-purple-700">{p.numero}</b> · {p.tipo_sofa} · {partirTela(p.material).tela} {partirTela(p.material).color}</span>
+            <span className="text-gray-500">{ETAPA[p.estado] || p.estado} · entrega {String(p.fecha_entrega || '').slice(0, 10).split('-').reverse().join('/')}</span>
+            <span className={`w-full sm:w-auto font-medium ${saldoDe(p) > 0 ? 'text-red-600' : 'text-green-700'}`}>{saldoDe(p) > 0 ? `Debe ${pesos(saldoDe(p))} de ${pesos(p.precio_venta)}` : `✓ Pagado ${pesos(p.precio_venta)}`}</span>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
