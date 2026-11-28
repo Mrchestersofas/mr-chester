@@ -116,7 +116,7 @@ export default function Atencion() {
 
   async function cargar() {
     const [{ data: filas, error: e }, { data: productos }, { data: hist }] = await Promise.all([
-      supabase.from('programacion_produccion').select('*, pedido:pedidos(id, numero, grupo, tipo_sofa, cantidad, estado, estado_cliente, fecha_pedido, fecha_entrega, precio_venta, abono, cliente:clientes(nombre, telefono, ciudad))'),
+      supabase.from('programacion_produccion').select('*, pedido:pedidos(id, numero, grupo, tipo_sofa, cantidad, estado, estado_cliente, fecha_pedido, fecha_entrega, precio_venta, abono, cliente:clientes(nombre, telefono, ciudad, email))'),
       supabase.from('productos').select('referencia, categoria'),
       supabase.from('historial_estados').select('pedido_id, nota, created_at').ilike('nota', 'Reprogramado%'),
     ])
@@ -334,17 +334,60 @@ const EST_CLI = [['confirmado', '📝', 'Confirmado'], ['fabricacion', '🔨', '
 function estadoAuto(etapa) { return etapa === 'completado' ? 5 : etapa === 'despacho' ? 3 : (etapa === 'terminado' || etapa === 'control_calidad') ? 2 : etapa === 'cola' ? 0 : 1 }
 function EstadosCliente({ todos, recargar }) {
   const [guardando, setGuardando] = useState(null)
-  async function poner(x, k) {
+  const [confirmar, setConfirmar] = useState(null) // { x, k } — antes de cambiar, preguntar si se avisa por correo
+  const [resultado, setResultado] = useState(null)
+  async function poner(x, k, avisar) {
     setGuardando(x.g)
     const ids = x.items.map(i => i.pedido.id)
     const { error } = await supabase.from('pedidos').update({ estado_cliente: k }).in('id', ids)
+    if (error) { setGuardando(null); setResultado({ ok: false, t: 'No se pudo guardar: ' + error.message }); return }
+    let t = '✓ Estado cambiado. No se envió correo.'
+    let ok = true
+    if (avisar) {
+      try {
+        const { data: s } = await supabase.auth.getSession()
+        const r = await fetch('/api/estado-cliente', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (s?.session?.access_token || '') }, body: JSON.stringify({ ids, estado: k }) }).then(r => r.json())
+        ok = !!r.ok
+        t = r.ok ? `✓ Estado cambiado y ${r.detalle.charAt(0).toLowerCase() + r.detalle.slice(1)}` : `Estado cambiado, pero el correo no salió: ${r.detalle}`
+      } catch (e) { ok = false; t = 'Estado cambiado, pero el correo no salió.' }
+    }
     setGuardando(null)
-    if (error) { alert('No se pudo guardar: ' + error.message); return }
+    setResultado({ ok, t })
     recargar()
   }
   return (
     <>
       <p className='text-xs text-gray-500 mb-2'>Esto es lo que el cliente ve en su seguimiento. Tócalo para cambiarlo. La producción interna no cambia. 🚚 <b>En ruta</b> es opcional: úsalo solo para envíos fuera de Bogotá; si no lo marcas, el cliente no lo ve.</p>
+      {confirmar && (() => {
+        const { x, k } = confirmar
+        const [, ic, l] = EST_CLI.find(e => e[0] === k)
+        const email = x.cliente?.email
+        return (
+          <div className='fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4' style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => !guardando && (setConfirmar(null), setResultado(null))}>
+            <div className='bg-white rounded-t-2xl md:rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4' onClick={e => e.stopPropagation()} role='dialog' aria-label='Confirmar cambio de estado'>
+              <div className='text-center'>
+                <div className='text-4xl'>{ic}</div>
+                <h3 className='font-semibold text-lg mt-1'>¿Cambiar a "{l}"?</h3>
+                <p className='text-sm text-gray-500'>{x.cliente?.nombre || 'Cliente'} · {x.g}</p>
+              </div>
+              {resultado ? <>
+                <p className={`rounded-xl p-3 text-sm font-medium ${resultado.ok ? 'bg-green-50 text-green-800' : 'bg-amber-50 text-amber-800'}`}>{resultado.t}</p>
+                <button className='btn w-full justify-center' onClick={() => { setConfirmar(null); setResultado(null) }}>Cerrar</button>
+              </> : <>
+                {email ? (
+                  <button disabled={!!guardando} onClick={() => poner(x, k, true)} className='w-full rounded-xl py-3 px-4 font-semibold text-left' style={{ background: '#1a1a1a', color: '#C9A84C' }}>
+                    <div>📧 Cambiar y avisarle por correo</div>
+                    <div className='text-xs font-normal opacity-80'>Le llega a {email}</div>
+                  </button>
+                ) : <p className='text-xs text-gray-500 text-center'>Este cliente no tiene correo registrado, así que no se le puede avisar por correo.</p>}
+                <button disabled={!!guardando} onClick={() => poner(x, k, false)} className='btn w-full justify-center'>Cambiar sin avisar</button>
+                <button disabled={!!guardando} onClick={() => setConfirmar(null)} className='w-full text-sm text-gray-500 underline'>Cancelar</button>
+                {guardando && <p className='text-xs text-center text-gray-500'>Guardando…</p>}
+              </>}
+            </div>
+          </div>
+        )
+      })()}
       <div className='space-y-3'>
         {todos.map(x => {
           const manual = Math.max(...x.items.map(i => EST_CLI.findIndex(e => e[0] === i.pedido.estado_cliente)))
@@ -358,7 +401,7 @@ function EstadosCliente({ todos, recargar }) {
               </div>
               <div className='grid grid-cols-3 gap-1'>
                 {EST_CLI.map(([k, ic, l], i) => (
-                  <button key={k} disabled={guardando === x.g || i < auto} onClick={() => poner(x, k)}
+                  <button key={k} disabled={guardando === x.g || i < auto} onClick={() => { setResultado(null); setConfirmar({ x, k }) }}
                     className={`rounded-xl py-2 px-1 text-[11px] leading-tight font-semibold border ${k === 'en_ruta' && i !== actual ? 'border-dashed ' : ''}${i === actual ? 'bg-gray-900 text-white border-gray-900' : i < actual ? 'bg-green-50 text-green-800 border-green-200' : 'bg-white text-gray-600 border-gray-200'} disabled:opacity-60`}>
                     <div className='text-lg'>{i < actual ? '✓' : ic}</div>{l}
                   </button>
