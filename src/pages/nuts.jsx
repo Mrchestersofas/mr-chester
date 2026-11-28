@@ -5,17 +5,19 @@ import NutsVender from '@/components/nuts/NutsVender'
 import NutsBandejas from '@/components/nuts/NutsBandejas'
 import NutsProduccion from '@/components/nuts/NutsProduccion'
 import NutsCompras from '@/components/nuts/NutsCompras'
+import NutsPlanear from '@/components/nuts/NutsPlanear'
 import NutsAdmin from '@/components/nuts/NutsAdmin'
 import { CARAMELO, mensaje } from '@/lib/nuts'
 
 /* Mr. Nuts: ERP con menú por módulos. Cada persona entra con usuario + PIN y ve solo sus módulos:
-   tienda → POS y Bandejas · producción → Producción, Compras, Inventario · admin → todo.
+   tienda → POS y Bandejas · producción → Producción, Planear, Compras, Inventario · admin → todo.
    Todo pasa por funciones seguras de la base (nuts_*): nadie lee las tablas directo. */
 
 const MODULOS = [
   { k: 'pos', l: 'POS', i: '🛒', roles: ['tienda', 'admin'] },
   { k: 'bandejas', l: 'Bandejas', i: '🥜', roles: ['tienda', 'admin'] },
   { k: 'produccion', l: 'Producción', i: '🔥', roles: ['produccion', 'admin'] },
+  { k: 'planear', l: 'Planear', i: '📅', roles: ['produccion', 'admin'] },
   { k: 'compras', l: 'Compras', i: '📦', roles: ['produccion', 'admin'] },
   { k: 'inventario', l: 'Inventario', i: '📋', roles: ['produccion', 'admin'] },
   { k: 'ventas', l: 'Ventas', i: '📊', roles: ['admin'] },
@@ -120,6 +122,7 @@ function Nuts() {
             {actual?.k === 'pos' ? <NutsVender {...props} />
               : actual?.k === 'bandejas' ? <NutsBandejas {...props} />
               : actual?.k === 'produccion' ? <NutsProduccion {...props} />
+              : actual?.k === 'planear' ? <NutsPlanear {...props} />
               : actual?.k === 'compras' ? <NutsCompras {...props} />
               : actual ? <NutsAdmin {...props} seccion={actual.k} /> : null}
           </main>
