@@ -4,7 +4,8 @@ import { CARAMELO, pesos, colorNuez, Modal } from '@/lib/nuts'
 /* POS de la tienda: productos con foto, se tocan para agregarlos y se cobra con el medio de pago.
    Al cobrar, el sistema descuenta los gramos de las bandejas (lotes) de cada nuez, de la más vieja a la más nueva;
    si el producto ya estaba armado (unidades listas), sale de ahí.
-   El cliente es opcional: si deja su correo, le llega un correo de agradecimiento apenas compra. */
+   El cliente es opcional: si deja su correo, le llega un correo de agradecimiento apenas compra.
+   Bono foto: si el cliente ya había comprado y muestra su historia etiquetando @mr.nutscol, la vendedora le aplica 5%. */
 
 const MEDIOS = [['Efectivo', '💵'], ['Datáfono', '💳'], ['Transferencia', '📲'], ['Rappi', '🛵']]
 const VACIO = { cedula: '', nombre: '', telefono: '', email: '' }
@@ -23,10 +24,13 @@ export default function NutsVender({ datos, rpc }) {
   const [cliente, setCliente] = useState(VACIO)
   const [verCliente, setVerCliente] = useState(false)
   const [conocido, setConocido] = useState(null)
+  const [bono, setBono] = useState(false)
 
   const items = Object.entries(carrito).map(([id, cant]) => ({ p: productos.find(x => x.id === id), cant })).filter(x => x.p)
   const total = items.reduce((a, x) => a + x.p.precio * x.cant, 0)
   const unidades = items.reduce((a, x) => a + x.cant, 0)
+  const descuento = bono && conocido ? Math.round(total * 0.05) : 0
+  const aPagar = total - descuento
   const sumar = (id, d) => setCarrito(c => { const n = (c[id] || 0) + d; const o = { ...c }; if (n > 0) o[id] = n; else delete o[id]; return o })
   const vis = productos.filter(p => cat === 'Todos' || (p.categoria || 'Otros') === cat)
 
@@ -44,14 +48,14 @@ export default function NutsVender({ datos, rpc }) {
     setOcupado(true)
     try {
       const hayCliente = Object.values(cliente).some(v => v.trim())
-      const r = await rpc('nuts_vender', { p_items: items.map(x => ({ id: x.p.id, cant: x.cant })), p_medio: medio, p_cliente: hayCliente ? cliente : null })
+      const r = await rpc('nuts_vender', { p_items: items.map(x => ({ id: x.p.id, cant: x.cant })), p_medio: medio, p_cliente: hayCliente ? cliente : null, p_bono: !!(bono && conocido) })
       const nombre = cliente.nombre.trim().split(' ')[0]
       if (r?.correo) {
         const c = credenciales()
         if (c) fetch('/api/nuts-gracias', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ u: c.u, k: c.k, venta: r.venta }) }).catch(() => {})
       }
-      setCarrito({}); setAbierto(false); setCliente(VACIO); setVerCliente(false); setConocido(null)
-      setAviso({ ok: true, t: `✓ Venta de ${pesos(total)} · ${medio}${nombre ? ' · ' + nombre : ''}${r?.correo ? ' · ✉️ le llega el correo' : ''}` })
+      setCarrito({}); setAbierto(false); setCliente(VACIO); setVerCliente(false); setConocido(null); setBono(false)
+      setAviso({ ok: true, t: `✓ Venta de ${pesos(aPagar)}${descuento ? ' (bono foto −' + pesos(descuento) + ')' : ''} · ${medio}${nombre ? ' · ' + nombre : ''}${r?.correo ? ' · ✉️ le llega el correo' : ''}` })
       setTimeout(() => setAviso(null), 4500)
     } catch (e) { setAviso({ ok: false, t: e.message }) }
     setOcupado(false)
@@ -120,18 +124,27 @@ export default function NutsVender({ datos, rpc }) {
               </div>
             ))}
           </div>
-          <div className='flex justify-between text-xl font-bold border-t pt-3'><span>Total</span><span>{pesos(total)}</span></div>
+          {descuento > 0 && <div className='flex justify-between text-sm border-t pt-3' style={{ color: '#1F6B3F' }}><span>📸 Bono foto 5%</span><span>−{pesos(descuento)}</span></div>}
+          <div className='flex justify-between text-xl font-bold border-t pt-3'><span>Total</span><span>{pesos(aPagar)}</span></div>
           {!verCliente ? (
             <button onClick={() => setVerCliente(true)} className='w-full rounded-xl py-3 font-semibold border-2 border-dashed' style={{ borderColor: '#E7D9C6', color: CARAMELO }}>👤 Agregar cliente (opcional)</button>
           ) : (
             <div className='rounded-xl p-3 space-y-2' style={{ background: '#FBF4EA' }}>
-              <div className='flex justify-between items-center'><span className='font-semibold'>👤 Cliente</span><button onClick={() => { setVerCliente(false); setCliente(VACIO); setConocido(null) }} className='text-xs underline text-gray-500'>Quitar</button></div>
+              <div className='flex justify-between items-center'><span className='font-semibold'>👤 Cliente</span><button onClick={() => { setVerCliente(false); setCliente(VACIO); setConocido(null); setBono(false) }} className='text-xs underline text-gray-500'>Quitar</button></div>
               {conocido && <p className='text-xs font-semibold' style={{ color: '#1F6B3F' }}>💛 Ya nos conoce · {conocido.compras} {conocido.compras === 1 ? 'compra' : 'compras'}</p>}
               {campo('cedula', 'Cédula', { inputMode: 'numeric', onBlur: e => buscar(e.target.value) })}
               {campo('nombre', 'Nombre', { autoCapitalize: 'words' })}
               {campo('telefono', 'Teléfono', { type: 'tel', inputMode: 'tel', onBlur: e => !conocido && buscar(e.target.value) })}
               {campo('email', 'Correo (le llega un mensaje de agradecimiento)', { type: 'email', inputMode: 'email', autoCapitalize: 'none', onBlur: e => !conocido && buscar(e.target.value) })}
               {!correoOk(cliente.email) && <p className='text-xs' style={{ color: '#9B1C1C' }}>Ese correo parece incompleto.</p>}
+              {conocido && (
+                <button type='button' onClick={() => setBono(b => !b)} className='w-full rounded-xl px-3 py-3 text-left flex items-center gap-3'
+                  style={bono ? { background: CARAMELO, color: '#fff' } : { background: '#fff', color: CARAMELO, border: `2px dashed ${CARAMELO}` }}>
+                  <span className='text-2xl'>📸</span>
+                  <span className='flex-1'><span className='font-bold block'>Bono foto 5%</span><span className='text-xs' style={{ opacity: .85 }}>Si te muestra su historia etiquetando @mr.nutscol</span></span>
+                  <span className='text-xl'>{bono ? '✓' : '+'}</span>
+                </button>
+              )}
             </div>
           )}
           <div className='text-sm font-semibold'>¿Cómo pagó?</div>
