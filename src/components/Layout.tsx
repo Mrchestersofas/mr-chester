@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import {
   LayoutDashboard, ClipboardList, PlusCircle,
-  Wrench, Package, Calculator, Users, Factory, ShoppingCart, Menu, X, TrendingUp, Sun, FileText, CalendarDays, Truck, Wallet, LogOut, Target, MessageCircle, Landmark, GraduationCap, Headphones, BadgeDollarSign, Squirrel
+  Wrench, Package, Calculator, Users, Factory, ShoppingCart, Menu, X, TrendingUp, Sun, FileText, CalendarDays, Truck, Wallet, LogOut, Target, MessageCircle, Landmark, GraduationCap, Headphones, BadgeDollarSign, Squirrel, Megaphone
 } from 'lucide-react'
 
 const navItems = [
@@ -15,6 +15,7 @@ const navItems = [
   { href: '/crm',           label: 'CRM',           icon: Target },
   { href: '/atencion',      label: 'Atención al cliente', icon: Headphones },
   { href: '/whatsapp',      label: 'WhatsApp',      icon: MessageCircle },
+  { href: '/redes',         label: 'Redes',         icon: Megaphone },
   { href: '/cotizaciones',  label: 'Cotizaciones',  icon: FileText },
   { href: '/programacion',  label: 'Programación',  icon: CalendarDays },
   { href: '/produccion',    label: 'Producción',    icon: Wrench },
