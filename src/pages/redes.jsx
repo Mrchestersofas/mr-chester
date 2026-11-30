@@ -47,7 +47,7 @@ export default function Redes() {
 
   function elegir(e) {
     const fs = Array.from(e.target.files || [])
-    setNuevas(n => [...n, ...fs.map(f => ({ f, url: URL.createObjectURL(f), video: f.type.startsWith('video'), tipo: f.type.startsWith('video') ? 'reel' : 'auto', nota: '' }))])
+    setNuevas(n => [...n, ...fs.map(f => ({ f, url: URL.createObjectURL(f), video: f.type.startsWith('video'), tipo: f.type.startsWith('video') ? 'reel' : 'auto', nota: '', propio: false, copy: '' }))])
     e.target.value = ''
   }
   const cambiar = (i, k, v) => setNuevas(n => n.map((x, j) => j === i ? { ...x, [k]: v } : x))
@@ -63,7 +63,8 @@ export default function Redes() {
       if (up.error) { setMsg('No se pudo subir ' + x.f.name + ': ' + up.error.message); continue }
       const url = supabase.storage.from('redes').getPublicUrl(ruta).data.publicUrl
       const tipo = x.video && x.tipo === 'post' ? 'reel' : x.tipo
-      const r = await supabase.from('redes_piezas').insert({ tipo, media_url: url, media_path: ruta, es_video: x.video, nota: x.nota || null, creado_por: s.session?.user?.email })
+      const propio = x.propio && x.copy.trim() && tipo !== 'historia'
+      const r = await supabase.from('redes_piezas').insert({ tipo, media_url: url, media_path: ruta, es_video: x.video, nota: x.nota || null, copy: propio ? x.copy.trim() : null, copy_propio: !!propio, creado_por: s.session?.user?.email })
       if (!r.error) ok++
     }
     setSubiendo(false); setNuevas([])
@@ -122,7 +123,13 @@ export default function Redes() {
                       <button key={k} onClick={() => cambiar(i, 'tipo', k)} className={`text-xs rounded-full px-2.5 py-1 border ${x.tipo === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white'}`}>{ic} {l}</button>
                     ))}
                   </div>
-                  <input value={x.nota} onChange={e => cambiar(i, 'nota', e.target.value)} placeholder="Nota (opcional): ej. Cheers cuero vegano negro" className="w-full text-sm" />
+                  {x.tipo !== 'historia' && <div className="flex gap-1">
+                    <button onClick={() => cambiar(i, 'propio', false)} className={`flex-1 text-xs rounded-lg px-2 py-1.5 border ${!x.propio ? 'bg-amber-100 border-amber-300 font-semibold' : 'bg-white'}`}>🤖 Copy: Claude</button>
+                    <button onClick={() => cambiar(i, 'propio', true)} className={`flex-1 text-xs rounded-lg px-2 py-1.5 border ${x.propio ? 'bg-amber-100 border-amber-300 font-semibold' : 'bg-white'}`}>✍️ Escribo yo</button>
+                  </div>}
+                  {x.propio && x.tipo !== 'historia'
+                    ? <textarea value={x.copy} onChange={e => cambiar(i, 'copy', e.target.value)} rows={4} placeholder="Escribe el copy tal como quieres que salga (máx. 5 hashtags)" className="w-full text-sm" />
+                    : <input value={x.nota} onChange={e => cambiar(i, 'nota', e.target.value)} placeholder="Nota para Claude (opcional): ej. Cheers cuero vegano negro" className="w-full text-sm" />}
                   <button onClick={() => setNuevas(n => n.filter((_, j) => j !== i))} className="text-xs text-red-500">Quitar</button>
                 </div>
               </div>
@@ -169,7 +176,8 @@ export default function Redes() {
           {ver.es_video ? <video src={ver.media_url} controls className="w-full rounded-xl bg-black" /> : <img src={ver.media_url} alt="" className="w-full rounded-xl" />}
           <div className="flex justify-between items-center"><b>{ICONO[ver.tipo_final || ver.tipo]} {NOMBRE[ver.tipo_final || ver.tipo]}</b>
             <span className="text-sm text-gray-500">{ver.programado_para ? `${diaISO(ver.programado_para) === hoy ? 'Hoy' : DIAS[bogota(ver.programado_para).getUTCDay()]} · ${hora12(horaTxt(ver.programado_para))}` : 'Por programar'}</span></div>
-          {ver.copy ? <p className="text-sm whitespace-pre-wrap bg-gray-50 rounded-xl p-3">{ver.copy}</p> : (ver.tipo_final || ver.tipo) === 'historia' && ver.estado !== 'pendiente' ? <p className="text-sm text-gray-500">Las historias salen sin texto.</p> : <p className="text-sm text-gray-500">Claude le escribe el copy en la próxima revisión.</p>}
+          {ver.copy && !(ver.estado === 'pendiente' && !ver.copy_propio) ? <p className="text-sm whitespace-pre-wrap bg-gray-50 rounded-xl p-3">{ver.copy}</p> : (ver.tipo_final || ver.tipo) === 'historia' && ver.estado !== 'pendiente' ? <p className="text-sm text-gray-500">Las historias salen sin texto.</p> : <p className="text-sm text-gray-500">Claude le escribe el copy en la próxima revisión.</p>}
+          {ver.copy_propio && <p className="text-xs text-gray-500">✍️ Copy escrito por ti</p>}
           {ver.nota && <p className="text-xs text-gray-500">Tu nota: {ver.nota}</p>}
           <div className="flex gap-2">
             {ver.planner_url && <a href={ver.planner_url} target="_blank" rel="noreferrer" className="flex-1 text-center rounded-xl py-2 border font-semibold">Ver en Metricool</a>}
