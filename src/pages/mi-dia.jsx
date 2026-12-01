@@ -145,7 +145,7 @@ function Panel({ session }) {
     const desde = keyOf(addDays(new Date(), -120))
     const [r, t, s, g, mn, mc] = await Promise.all([
       supabase.from('mi_rutina').select('*'),
-      supabase.from('mi_tareas').select('*').order('created_at', { ascending: false }).limit(500),
+      supabase.from('mi_tareas').select('*').is('responsable_id', null).order('created_at', { ascending: false }).limit(500), // las de otros viven en Tareas
       supabase.from('mi_seguimientos').select('*').order('created_at', { ascending: false }).limit(300),
       supabase.from('mi_registro').select('fecha,rutina_id').gte('fecha', desde),
       supabase.from('mi_menu').select('*'),
