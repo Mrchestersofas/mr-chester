@@ -41,7 +41,8 @@ export default function GunAjustes({ datos, rpc }) {
     try {
       const f = edit.item
       if (edit.tipo === 'producto') await rpc('gun_guardar_producto', { p: { id: f.id || '', nombre: f.nombre, descripcion: f.descripcion || '', precio: Number(f.precio) || 0, categoria: f.categoria || '', foto: f.foto || '', receta: limpia(f.receta), activo: f.activo !== false } })
-      if (edit.tipo === 'insumo') await rpc('gun_guardar_insumo', { p: { id: f.id || '', nombre: f.nombre, unidad: f.unidad, categoria: f.categoria || '', minimo: Number(f.minimo) || 0, costo_unit: Number(f.costo_unit) || 0, receta: limpia(f.receta), rinde: Number(f.rinde) || 1, activo: f.activo !== false } })
+      if (edit.tipo === 'insumo') await rpc('gun_guardar_insumo', { p: { id: f.id || '', nombre: f.nombre, unidad: f.unidad, categoria: f.categoria || '', minimo: Number(f.minimo) || 0, costo_unit: Number(f.costo_unit) || 0, receta: limpia(f.receta), rinde: Number(f.rinde) || 1, activo: f.activo !== false,
+        proveedor: f.proveedor || '', presentacion: f.presentacion || 1, presentacion_nombre: f.presentacion_nombre || '', dias_entrega: f.dias_entrega ?? 1, cada_dias: f.cada_dias ?? 7 } })
       if (edit.tipo === 'usuario') await rpc('gun_guardar_usuario', { p: { id: f.id || '', nombre: f.nombre, usuario: f.usuario, rol: f.rol, pin: f.pin || '', activo: f.activo !== false } })
       setEdit(null)
     } catch (e) { setMsg(e.message) }
@@ -105,6 +106,12 @@ export default function GunAjustes({ datos, rpc }) {
             <datalist id='gun-ci'>{cats(ins).map(c => <option key={c} value={c} />)}</datalist>
             <div className='grid grid-cols-2 gap-2'>{txt('minimo', `Avisar cuando quede (${edit.item.unidad})`, { inputMode: 'decimal' })}{txt('costo_unit', `Costo por ${edit.item.unidad} $`, { inputMode: 'decimal' })}</div>
             <p className='text-xs text-gray-500'>El costo se actualiza solo con cada compra. Aquí puedes poner uno inicial.</p>
+            {!Object.keys(edit.item.receta || {}).length && <div className='rounded-xl p-3 space-y-2' style={{ background: CREMA }}>
+              <p className='text-sm font-semibold'>🚚 Para el pedido sugerido</p>
+              {txt('proveedor', 'Proveedor')}
+              <div className='grid grid-cols-2 gap-2'>{txt('presentacion', `Cuánto trae (${edit.item.unidad})`, { inputMode: 'decimal' })}{txt('presentacion_nombre', 'Cómo viene', { placeholder: 'ej. paquete de 10' })}</div>
+              <div className='grid grid-cols-2 gap-2'>{txt('cada_dias', 'Se le pide cada (días)', { inputMode: 'numeric' })}{txt('dias_entrega', 'Tarda en llegar (días)', { inputMode: 'numeric' })}</div>
+            </div>}
             <p className='text-sm font-semibold'>¿Se prepara en el local? Ponle su receta (ej. salsa curry = ketchup + curry)</p>
             <Receta receta={edit.item.receta} setReceta={r => set('receta', r)} insumos={ins.filter(i => i.activo)} excluir={edit.item.id} />
             {Object.keys(edit.item.receta || {}).length > 0 && txt('rinde', `Con esa receta salen (${edit.item.unidad})`, { inputMode: 'decimal' })}

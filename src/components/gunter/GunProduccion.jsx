@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { VERDE, ROJO, CREMA, cant, Modal, Boton, Tarjeta } from '@/lib/gunter'
+import { usePlan, ListaHoy } from './GunPlanear'
 
 /* Producción: lo que se prepara en el local (ej. la salsa curry) a partir de sus ingredientes,
    y las mermas (lo que se daña, se quema o se bota). Todo mueve el inventario. */
@@ -15,6 +16,7 @@ export default function GunProduccion({ datos, rpc }) {
   const [m, setM] = useState({ insumo: '', cantidad: '', nota: '' })
   const [msg, setMsg] = useState(null)
   const [ocupado, setOcupado] = useState(false)
+  const [h] = usePlan(rpc)
 
   async function hacer(fn, args, ok) {
     setOcupado(true); setMsg(null)
@@ -26,6 +28,8 @@ export default function GunProduccion({ datos, rpc }) {
   return (
     <div className='space-y-4'>
       {msg && <p className='rounded-xl p-3 font-semibold' style={msg.ok ? { background: '#E5F3E8', color: '#1E6B35' } : { background: '#FDECEC', color: '#9B1C1C' }}>{msg.t}</p>}
+
+      <Tarjeta><h2 className='font-bold mb-2' style={{ color: VERDE }}>📝 Lista de hoy</h2>{h ? <ListaHoy datos={datos} h={h} /> : <p className='text-sm text-gray-500'>Cargando…</p>}</Tarjeta>
 
       <h2 className='font-bold text-lg' style={{ color: VERDE }}>🔥 Preparar</h2>
       {preparados.length === 0 ? <p className='text-sm text-gray-500'>No hay preparaciones. En Ajustes → Insumos, a un insumo (ej. una salsa) le pones su receta y queda aquí.</p> :

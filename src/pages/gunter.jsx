@@ -10,9 +10,10 @@ import GunCompras from '@/components/gunter/GunCompras'
 import GunVentas from '@/components/gunter/GunVentas'
 import GunFinanzas from '@/components/gunter/GunFinanzas'
 import GunAjustes from '@/components/gunter/GunAjustes'
+import GunPlanear from '@/components/gunter/GunPlanear'
 
 /* Günter · Salchichas alemanas. ERP con menú por módulos; cada persona entra con usuario + PIN:
-   caja → POS, Caja, Producción, Inventario · socio (Juan Pablo) → Ventas, Finanzas, Inventario (solo ver) · admin → todo.
+   caja → POS, Caja, Producción (con la lista del día), Inventario · socio (Juan Pablo) → Planear, Ventas, Finanzas, Inventario (solo ver) · admin → todo.
    Todo pasa por funciones seguras de la base (gun_*): nadie lee las tablas directo. */
 
 const MODULOS = [
@@ -20,12 +21,13 @@ const MODULOS = [
   { k: 'caja', l: 'Caja del día', i: '💵', roles: ['caja', 'admin'] },
   { k: 'produccion', l: 'Producción', i: '🔥', roles: ['caja', 'admin'] },
   { k: 'inventario', l: 'Inventario', i: '📦', roles: ['caja', 'admin', 'socio'] },
+  { k: 'planear', l: 'Planear', i: '📅', roles: ['admin', 'socio'] },
   { k: 'compras', l: 'Compras', i: '🚚', roles: ['admin'] },
   { k: 'ventas', l: 'Ventas', i: '📊', roles: ['admin', 'socio'] },
   { k: 'finanzas', l: 'Finanzas', i: '💰', roles: ['admin', 'socio'] },
   { k: 'ajustes', l: 'Ajustes', i: '⚙️', roles: ['admin'] },
 ]
-const COMP = { pos: GunPOS, caja: GunCaja, produccion: GunProduccion, inventario: GunInventario, compras: GunCompras, ventas: GunVentas, finanzas: GunFinanzas, ajustes: GunAjustes }
+const COMP = { pos: GunPOS, caja: GunCaja, produccion: GunProduccion, inventario: GunInventario, compras: GunCompras, planear: GunPlanear, ventas: GunVentas, finanzas: GunFinanzas, ajustes: GunAjustes }
 
 function Gunter() {
   const [cred, setCred] = useState(null)
