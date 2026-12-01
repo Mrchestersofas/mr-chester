@@ -5,6 +5,7 @@ import Link from 'next/link'
 import FlujoFabrica from '@/components/FlujoFabrica'
 import VentasEnVivo from '@/components/VentasEnVivo'
 import NutsEnVivo from '@/components/NutsEnVivo'
+import GunterEnVivo from '@/components/GunterEnVivo'
 import LeadsEnVivo from '@/components/LeadsEnVivo'
 import { AlertTriangle, Package, ClipboardList, Wrench, DollarSign, Plus, ShoppingCart, Search, X, Phone, MapPin, User, FileText, Clock } from 'lucide-react'
 import { format, differenceInDays, parseISO } from 'date-fns'
@@ -531,6 +532,7 @@ export default function Dashboard() {
       <AvisosCelular />
       <VentasEnVivo />
       <NutsEnVivo />
+      <GunterEnVivo />
       <LeadsEnVivo />
       <FlujoFabrica />
 
