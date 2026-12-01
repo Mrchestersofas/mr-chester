@@ -24,6 +24,36 @@ const diaISO = d => bogota(d).toISOString().slice(0, 10)
 const horaTxt = d => bogota(d).toISOString().slice(11, 16)
 const hora12 = hhmm => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}` }
 
+// Versión vertical 9:16 para historias: la foto completa al centro sobre un fondo difuminado de ella misma,
+// para que Instagram no la recorte.
+function cargarImagen(src) {
+  return new Promise((ok, mal) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = mal; im.src = src })
+}
+async function versionHistoria(src) {
+  const im = await cargarImagen(src)
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H
+  const g = c.getContext('2d')
+  // Fondo: la misma foto en miniatura y ampliada (queda difuminada en cualquier celular) y oscurecida
+  const mini = document.createElement('canvas'); mini.width = 27; mini.height = 48
+  const m = mini.getContext('2d'), cubre = Math.max(27 / im.width, 48 / im.height)
+  m.drawImage(im, (27 - im.width * cubre) / 2, (48 - im.height * cubre) / 2, im.width * cubre, im.height * cubre)
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'
+  g.drawImage(mini, 0, 0, W, H)
+  g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 0, W, H)
+  const cabe = Math.min(W / im.width, H / im.height)
+  const w = im.width * cabe, h = im.height * cabe
+  g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 40
+  g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h)
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9))
+}
+async function subirHistoria(src) {
+  const blob = await versionHistoria(src)
+  const ruta = `historias/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
+  const up = await supabase.storage.from('redes').upload(ruta, blob, { contentType: 'image/jpeg', upsert: false })
+  if (up.error) throw up.error
+  return supabase.storage.from('redes').getPublicUrl(ruta).data.publicUrl
+}
+
 function cuposDelDia(iso) {
   const dow = new Date(iso + 'T12:00:00Z').getUTCDay()
   const c = [...HORARIO]
@@ -44,6 +74,24 @@ export default function Redes() {
     setPiezas(data || [])
   }
   useEffect(() => { cargar() }, [])
+  // Las fotos que todavía no tienen versión vertical para historia, se la hacemos aquí
+  const [preparando, setPreparando] = useState(0)
+  useEffect(() => {
+    if (!piezas) return
+    const faltan = piezas.filter(p => !p.es_video && !p.media_historia && ['pendiente', 'programado'].includes(p.estado))
+    if (!faltan.length) return
+    let vivo = true
+    ;(async () => {
+      setPreparando(faltan.length)
+      for (const p of faltan) {
+        if (!vivo) break
+        try { const u = await subirHistoria(p.media_url); await supabase.from('redes_piezas').update({ media_historia: u }).eq('id', p.id) } catch (e) { }
+        setPreparando(n => n - 1)
+      }
+      if (vivo) cargar()
+    })()
+    return () => { vivo = false }
+  }, [piezas?.length])
 
   function elegir(e) {
     const fs = Array.from(e.target.files || [])
@@ -64,7 +112,9 @@ export default function Redes() {
       const url = supabase.storage.from('redes').getPublicUrl(ruta).data.publicUrl
       const tipo = x.video && x.tipo === 'post' ? 'reel' : x.tipo
       const propio = x.propio && x.copy.trim() && tipo !== 'historia'
-      const r = await supabase.from('redes_piezas').insert({ tipo, media_url: url, media_path: ruta, es_video: x.video, nota: x.nota || null, copy: propio ? x.copy.trim() : null, copy_propio: !!propio, creado_por: s.session?.user?.email })
+      let media_historia = null
+      if (!x.video) { try { media_historia = await subirHistoria(x.url) } catch (e) { } }
+      const r = await supabase.from('redes_piezas').insert({ tipo, media_url: url, media_path: ruta, media_historia, es_video: x.video, nota: x.nota || null, copy: propio ? x.copy.trim() : null, copy_propio: !!propio, creado_por: s.session?.user?.email })
       if (!r.error) ok++
     }
     setSubiendo(false); setNuevas([])
@@ -140,6 +190,8 @@ export default function Redes() {
         {msg && <p className="text-sm">{msg}</p>}
       </section>
 
+      {preparando > 0 && <p className="text-sm bg-amber-50 rounded-xl p-3">🪄 Preparando {preparando} {preparando === 1 ? 'foto' : 'fotos'} en formato vertical para historias… deja esta página abierta un momento.</p>}
+
       {/* Esperando */}
       {pendientes.length > 0 && <section className="bg-white rounded-2xl p-4 shadow-sm">
         <h2 className="font-bold mb-2">⏳ Esperando copy y hora</h2>
@@ -173,7 +225,7 @@ export default function Redes() {
 
       {ver && <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-3" onClick={() => setVer(null)}>
         <div className="bg-white rounded-2xl p-4 w-full max-w-md space-y-3 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-          {ver.es_video ? <video src={ver.media_url} controls className="w-full rounded-xl bg-black" /> : <img src={ver.media_url} alt="" className="w-full rounded-xl" />}
+          {ver.es_video ? <video src={ver.media_url} controls className="w-full rounded-xl bg-black" /> : <img src={(ver.tipo_final || ver.tipo) === 'historia' && ver.media_historia ? ver.media_historia : ver.media_url} alt="" className={`rounded-xl ${(ver.tipo_final || ver.tipo) === 'historia' && ver.media_historia ? 'mx-auto max-h-[55vh]' : 'w-full'}`} />}
           <div className="flex justify-between items-center"><b>{ICONO[ver.tipo_final || ver.tipo]} {NOMBRE[ver.tipo_final || ver.tipo]}</b>
             <span className="text-sm text-gray-500">{ver.programado_para ? `${diaISO(ver.programado_para) === hoy ? 'Hoy' : DIAS[bogota(ver.programado_para).getUTCDay()]} · ${hora12(horaTxt(ver.programado_para))}` : 'Por programar'}</span></div>
           {ver.copy && !(ver.estado === 'pendiente' && !ver.copy_propio) ? <p className="text-sm whitespace-pre-wrap bg-gray-50 rounded-xl p-3">{ver.copy}</p> : (ver.tipo_final || ver.tipo) === 'historia' && ver.estado !== 'pendiente' ? <p className="text-sm text-gray-500">Las historias salen sin texto.</p> : <p className="text-sm text-gray-500">Claude le escribe el copy en la próxima revisión.</p>}
