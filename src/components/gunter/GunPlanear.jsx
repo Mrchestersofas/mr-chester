@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { VERDE, ROJO, CREMA, DORADO, pesos, cant, hoyISO, Tarjeta, Boton, Cifra } from '@/lib/gunter'
+import { VERDE, ROJO, CREMA, DORADO, pesos, cant, hoyISO, fecha, Tarjeta, Boton, Cifra, Modal } from '@/lib/gunter'
 import { pronostico, necesidad, pedidoSugerido, DIAS, DIAS3 } from '@/lib/gunterPlan'
 
 /* Planear: pronóstico de ventas de la semana, pedido sugerido a cada proveedor y la lista de preparación de hoy.
@@ -45,6 +45,10 @@ export default function GunPlanear({ datos, rpc, yo }) {
   const [h, recargar] = usePlan(rpc)
   const [est, setEst] = useState(null)
   const [msg, setMsg] = useState(null)
+  const [abiertos, setAbiertos] = useState([])
+  const [llego, setLlego] = useState(null)
+  const cargarPedidos = () => rpc('gun_pedidos_abiertos', {}, false).then(setAbiertos).catch(() => {})
+  useEffect(() => { cargarPedidos() }, [])
   useEffect(() => { if (h && !est) setEst({ estimado: { ...(h.config.estimado || {}) }, ajuste: h.config.ajuste_semana ?? 0, seg: h.config.seguridad_pct ?? 20, dias: h.config.dias_abierto || [1, 2, 3, 4, 5, 6] }) }, [h])
   if (!h) return <p className='text-gray-500'>Cargando…</p>
   const prods = datos.productos.filter(p => p.activo)
@@ -67,6 +71,24 @@ export default function GunPlanear({ datos, rpc, yo }) {
       setMsg('✓ Guardado'); recargar(); setTimeout(() => setMsg(null), 2500)
     } catch (e) { setMsg(e.message) }
   }
+  const provCfg = h.config.proveedores || {}
+  const hoyWd = new Date(hoyISO() + 'T12:00:00Z').getUTCDay()
+  const tocaHoy = Object.keys(porProv).filter(pv => (provCfg[pv]?.dias || []).includes(hoyWd))
+  async function diasProv(prov, d) {
+    const act = provCfg[prov]?.dias || []
+    const nuevo = { ...provCfg, [prov]: { ...(provCfg[prov] || {}), dias: act.includes(d) ? act.filter(x => x !== d) : [...act, d].sort() } }
+    try { await rpc('gun_guardar_config', { p_clave: 'proveedores', p_valor: nuevo }, false); recargar() } catch (e) { setMsg(e.message) }
+  }
+  function enviar(prov, xs) {
+    rpc('gun_pedido_enviar', { p_proveedor: prov === 'Sin proveedor' ? '' : prov, p_items: xs.map(x => ({ insumo: x.i.id, nombre: x.i.nombre, unidad: x.i.unidad, paquetes: x.paquetes, presentacion_nombre: x.i.presentacion_nombre, cantidad: x.cantidad, costo_unit: x.i.costo_unit || 0 })) }, false).then(cargarPedidos).catch(e => setMsg(e.message))
+  }
+  async function recibir() {
+    try {
+      await rpc('gun_pedido_recibir', { p_pedido: llego.id, p_nota: llego.nota || '', p_items: llego.items.filter(x => Number(x.cantidad) > 0).map(x => ({ insumo: x.insumo, cantidad: Number(x.cantidad), valor: Number(x.valor || 0) })) })
+      setLlego(null); cargarPedidos(); setMsg('✓ Llegada registrada: ya sumó al inventario.'); setTimeout(() => setMsg(null), 3500)
+    } catch (e) { setMsg(e.message) }
+  }
+  async function cancelar(pe) { if (!window.confirm('¿Cancelar este pedido?')) return; await rpc('gun_pedido_cancelar', { p_pedido: pe.id }, false).catch(() => {}); cargarPedidos() }
   const textoPedido = (prov, xs) => `Hola${prov !== 'Sin proveedor' ? ' ' + prov : ''}, para Günter necesito:\n${xs.map(x => `• ${x.paquetes} ${x.i.presentacion_nombre || (x.i.unidad === 'und' ? 'unidades' : x.i.unidad)} de ${x.i.nombre}`).join('\n')}\n¡Gracias!`
 
   return (
@@ -97,18 +119,39 @@ export default function GunPlanear({ datos, rpc, yo }) {
       </>}
 
       {tab === 'pedido' && <>
+        {msg && <p className='rounded-xl p-3 font-semibold' style={{ background: '#E5F3E8', color: '#1E6B35' }}>{msg}</p>}
+        {tocaHoy.length > 0 && <div className='rounded-2xl p-4 text-white' style={{ background: ROJO }}><b className='text-lg'>📅 Hoy toca pedirle a {tocaHoy.join(' y ')}</b><div className='text-sm opacity-90'>Revisa el pedido sugerido abajo y mándalo por WhatsApp.</div></div>}
+
+        {abiertos.length > 0 && <Tarjeta>
+          <h2 className='font-bold mb-2'>📦 Pedidos en camino</h2>
+          {abiertos.map(pe => (
+            <div key={pe.id} className='border-b last:border-0 py-2'>
+              <div className='flex justify-between'><b>{pe.proveedor || 'Sin proveedor'}</b><span className='text-xs text-gray-500'>pedido {fecha(pe.created_at)}</span></div>
+              <div className='text-sm text-gray-600'>{pe.items.map(x => `${x.paquetes} ${x.presentacion_nombre || x.unidad} ${x.nombre}`).join(' · ')}</div>
+              <div className='flex gap-2 mt-2'>
+                {admin && <Boton className='!py-2 flex-1 text-sm' onClick={() => setLlego({ id: pe.id, proveedor: pe.proveedor, nota: '', items: pe.items.map(x => ({ ...x, valor: String(Math.round((x.cantidad || 0) * (x.costo_unit || 0)) || '') })) })}>✅ Ya llegó</Boton>}
+                {admin && <button onClick={() => cancelar(pe)} className='text-xs underline' style={{ color: ROJO }}>Cancelar</button>}
+              </div>
+            </div>))}
+        </Tarjeta>}
+
         <p className='text-sm text-gray-600'>Lo que hay que pedir para cubrir hasta la próxima entrega de cada proveedor, con {h.config.seguridad_pct ?? 20}% de colchón, menos lo que ya hay en el inventario.</p>
         {Object.keys(porProv).length === 0 ? <Tarjeta><p className='text-sm'>✅ Con lo que hay alcanza. No hay que pedir nada por ahora.</p></Tarjeta> :
-          Object.entries(porProv).map(([prov, xs]) => (
+          Object.entries(porProv).map(([prov, xs]) => {
+            const enCamino = abiertos.some(pe => (pe.proveedor || 'Sin proveedor') === prov)
+            return (
             <Tarjeta key={prov}>
-              <div className='flex justify-between items-center mb-2'><h2 className='font-bold'>🚚 {prov}</h2><b>{pesos(xs.reduce((a, x) => a + x.costo, 0))}</b></div>
+              <div className='flex justify-between items-center mb-1'><h2 className='font-bold'>🚚 {prov}</h2><b>{pesos(xs.reduce((a, x) => a + x.costo, 0))}</b></div>
+              {admin && prov !== 'Sin proveedor' && <div className='flex items-center gap-1 flex-wrap mb-2 text-xs'><span className='text-gray-500 mr-1'>Se le pide los:</span>
+                {DIAS3.map((d, k) => <button key={k} onClick={() => diasProv(prov, k)} className='rounded-full px-2 py-0.5 font-semibold' style={(provCfg[prov]?.dias || []).includes(k) ? { background: VERDE, color: '#fff' } : { background: '#eee' }}>{d}</button>)}</div>}
               {xs.map(x => (
                 <div key={x.i.id} className='flex justify-between gap-2 text-sm border-b py-2'>
                   <span><b>{x.i.nombre}</b><span className='block text-xs text-gray-500'>necesitas {cant(Math.ceil(x.necesita), x.i.unidad)} para {x.horizonte} días · hay {cant(Math.max(x.i.stock, 0), x.i.unidad)}</span></span>
                   <span className='text-right flex-none'><b style={{ color: ROJO }}>{x.paquetes} {x.i.presentacion_nombre || (x.i.unidad === 'und' ? 'und' : x.i.unidad)}</b>{x.costo > 0 && <span className='block text-xs text-gray-500'>{pesos(x.costo)}</span>}</span>
                 </div>))}
-              <a href={`https://wa.me/?text=${encodeURIComponent(textoPedido(prov, xs))}`} target='_blank' rel='noreferrer' className='block text-center mt-3 rounded-xl py-3 font-bold text-white' style={{ background: '#1FA855' }}>💬 Mandar pedido por WhatsApp</a>
-            </Tarjeta>))}
+              {enCamino && <p className='text-xs mt-2' style={{ color: DORADO }}>⏳ Ya hay un pedido en camino de este proveedor (arriba).</p>}
+              {admin && <a href={`https://wa.me/?text=${encodeURIComponent(textoPedido(prov, xs))}`} onClick={() => enviar(prov, xs)} target='_blank' rel='noreferrer' className='block text-center mt-3 rounded-xl py-3 font-bold text-white' style={{ background: '#1FA855' }}>💬 Mandar pedido por WhatsApp</a>}
+            </Tarjeta>) })}
         <p className='text-xs text-gray-500'>Para que el pedido sea exacto, en Ajustes → Insumos pon de cada uno: proveedor, cómo viene (ej. paquete de 10), cada cuántos días se pide y cuántos días tarda en llegar.</p>
       </>}
 
@@ -133,6 +176,24 @@ export default function GunPlanear({ datos, rpc, yo }) {
         {msg && <p className='text-sm font-semibold' style={{ color: VERDE }}>{msg}</p>}
         <Boton className='w-full' onClick={guardarEst}>Guardar</Boton>
       </>}
+
+      {llego && (
+        <Modal titulo={`Llegó el pedido de ${llego.proveedor || 'proveedor'}`} cerrar={() => setLlego(null)}>
+          <p className='text-sm text-gray-600'>Corrige lo que haya llegado distinto y pon el valor de la factura de cada cosa.</p>
+          {llego.items.map((x, k) => (
+            <div key={k} className='rounded-xl p-2 space-y-1' style={{ background: CREMA }}>
+              <b className='text-sm'>{x.nombre}</b>
+              <div className='flex gap-2 items-center text-sm'>
+                <input inputMode='decimal' value={x.cantidad} onChange={e => setLlego({ ...llego, items: llego.items.map((y, j) => j === k ? { ...y, cantidad: e.target.value } : y) })} className='w-24' />
+                <span className='text-gray-500'>{x.unidad}</span>
+                <input inputMode='numeric' value={x.valor} onChange={e => setLlego({ ...llego, items: llego.items.map((y, j) => j === k ? { ...y, valor: e.target.value.replace(/\D/g, '') } : y) })} placeholder='Valor $' className='flex-1 min-w-0' />
+              </div>
+            </div>))}
+          <input value={llego.nota} onChange={e => setLlego({ ...llego, nota: e.target.value })} placeholder='Nota (opcional): # de factura…' className='w-full' />
+          <p className='font-bold flex justify-between'><span>Total</span><span>{pesos(llego.items.reduce((a, x) => a + Number(x.valor || 0), 0))}</span></p>
+          <Boton className='w-full' onClick={recibir}>✅ Registrar llegada</Boton>
+        </Modal>
+      )}
     </div>
   )
 }
