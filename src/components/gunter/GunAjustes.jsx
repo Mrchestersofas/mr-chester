@@ -4,6 +4,8 @@ import { VERDE, ROJO, CREMA, pesos, cant, Modal, Boton, Tarjeta } from '@/lib/gu
 /* Ajustes (solo admin): productos del menú con su receta (qué insumos lleva cada uno),
    insumos (unidad, mínimo para la alerta, costo; y receta si se prepara en el local) y usuarios con su PIN. */
 
+import { DIAS3 } from '@/lib/gunterPlan'
+
 const ROLES = [['caja', '🌭 Caja', 'Vende, cierra caja, prepara y registra mermas'], ['socio', '🤝 Socio', 'Ve ventas, finanzas e inventario (no cambia nada)'], ['admin', '⭐ Admin', 'Todo']]
 
 function Receta({ receta, setReceta, insumos, excluir }) {
@@ -43,6 +45,7 @@ export default function GunAjustes({ datos, rpc }) {
       if (edit.tipo === 'producto') await rpc('gun_guardar_producto', { p: { id: f.id || '', nombre: f.nombre, descripcion: f.descripcion || '', precio: Number(f.precio) || 0, categoria: f.categoria || '', foto: f.foto || '', receta: limpia(f.receta), activo: f.activo !== false } })
       if (edit.tipo === 'insumo') await rpc('gun_guardar_insumo', { p: { id: f.id || '', nombre: f.nombre, unidad: f.unidad, categoria: f.categoria || '', minimo: Number(f.minimo) || 0, costo_unit: Number(f.costo_unit) || 0, receta: limpia(f.receta), rinde: Number(f.rinde) || 1, activo: f.activo !== false,
         proveedor: f.proveedor || '', presentacion: f.presentacion || 1, presentacion_nombre: f.presentacion_nombre || '', dias_entrega: f.dias_entrega ?? 1, cada_dias: f.cada_dias ?? 7 } })
+      if (edit.tipo === 'proveedor') await rpc('gun_guardar_proveedor', { p: { id: f.id || '', nombre: f.nombre, whatsapp: f.whatsapp || '', contacto: f.contacto || '', nota: f.nota || '', dias: f.dias || [], insumos: f.insumos || [], cada_dias: f.cada_dias || '', dias_entrega: f.dias_entrega || '', activo: f.activo !== false } })
       if (edit.tipo === 'usuario') await rpc('gun_guardar_usuario', { p: { id: f.id || '', nombre: f.nombre, usuario: f.usuario, rol: f.rol, pin: f.pin || '', activo: f.activo !== false } })
       setEdit(null)
     } catch (e) { setMsg(e.message) }
@@ -53,7 +56,7 @@ export default function GunAjustes({ datos, rpc }) {
 
   return (
     <div className='space-y-4'>
-      <div className='flex gap-2'>{[['productos', '🌭 Productos'], ['insumos', '📦 Insumos'], ['usuarios', '👤 Usuarios']].map(([k, l]) => <button key={k} onClick={() => setTab(k)} className='rounded-full px-4 py-2 text-sm font-semibold' style={tab === k ? { background: VERDE, color: '#fff' } : { background: '#fff', color: VERDE }}>{l}</button>)}</div>
+      <div className='flex gap-2 overflow-x-auto'>{[['productos', '🌭 Productos'], ['insumos', '📦 Insumos'], ['proveedores', '🚚 Proveedores'], ['usuarios', '👤 Usuarios']].map(([k, l]) => <button key={k} onClick={() => setTab(k)} className='rounded-full px-4 py-2 text-sm font-semibold' style={tab === k ? { background: VERDE, color: '#fff' } : { background: '#fff', color: VERDE }}>{l}</button>)}</div>
 
       {tab === 'productos' && <Tarjeta>
         <div className='flex justify-between items-center mb-2'><h2 className='font-bold'>Menú</h2><Boton className='!py-2 text-sm' onClick={() => setEdit({ tipo: 'producto', item: { nombre: '', precio: '', receta: {}, activo: true } })}>+ Producto</Boton></div>
@@ -73,6 +76,17 @@ export default function GunAjustes({ datos, rpc }) {
             <span className='text-right'>{cant(i.stock, i.unidad)}<span className='block text-xs text-gray-500'>{i.costo_unit ? pesos(i.costo_unit) + ' / ' + i.unidad : 'sin costo'}</span></span>
           </button>
         ))}
+      </Tarjeta>}
+
+      {tab === 'proveedores' && <Tarjeta>
+        <div className='flex justify-between items-center mb-2'><h2 className='font-bold'>Proveedores</h2><Boton className='!py-2 text-sm' onClick={() => setEdit({ tipo: 'proveedor', item: { nombre: '', whatsapp: '', contacto: '', dias: [], insumos: [], cada_dias: '7', dias_entrega: '1', activo: true } })}>+ Proveedor</Boton></div>
+        {(datos.proveedores || []).length === 0 && <p className='text-sm text-gray-500'>Todavía no hay proveedores. Crea el primero con su WhatsApp y los insumos que le compras.</p>}
+        {(datos.proveedores || []).map(pv => { const suyos = ins.filter(i => i.proveedor === pv.nombre); return (
+          <button key={pv.id} onClick={() => setEdit({ tipo: 'proveedor', item: { ...pv, insumos: suyos.map(i => i.id), cada_dias: String(suyos[0]?.cada_dias ?? 7), dias_entrega: String(suyos[0]?.dias_entrega ?? 1) } })} className='w-full text-left border-b py-2 text-sm' style={{ opacity: pv.activo ? 1 : .45 }}>
+            <div className='flex justify-between'><b>🚚 {pv.nombre}</b><span>{pv.whatsapp ? '💬 ' + pv.whatsapp : <span style={{ color: ROJO }}>sin WhatsApp</span>}</span></div>
+            <div className='text-xs text-gray-500'>{(pv.dias || []).length ? 'Se le pide: ' + pv.dias.map(d => DIAS3[d]).join(', ') : 'Sin días de pedido'} · {suyos.length ? suyos.map(i => i.nombre).join(', ') : 'sin insumos'}</div>
+          </button>) })}
+        {ins.some(i => !i.proveedor && i.activo && !Object.keys(i.receta || {}).length) && <p className='text-xs mt-2' style={{ color: ROJO }}>⚠️ Sin proveedor: {ins.filter(i => !i.proveedor && i.activo && !Object.keys(i.receta || {}).length).map(i => i.nombre).join(', ')}</p>}
       </Tarjeta>}
 
       {tab === 'usuarios' && <Tarjeta>
@@ -108,7 +122,7 @@ export default function GunAjustes({ datos, rpc }) {
             <p className='text-xs text-gray-500'>El costo se actualiza solo con cada compra. Aquí puedes poner uno inicial.</p>
             {!Object.keys(edit.item.receta || {}).length && <div className='rounded-xl p-3 space-y-2' style={{ background: CREMA }}>
               <p className='text-sm font-semibold'>🚚 Para el pedido sugerido</p>
-              {txt('proveedor', 'Proveedor')}
+              {txt('proveedor', 'Proveedor', { list: 'gun-pv' })}<datalist id='gun-pv'>{(datos.proveedores || []).map(pv => <option key={pv.id} value={pv.nombre} />)}</datalist>
               <div className='grid grid-cols-2 gap-2'>{txt('presentacion', `Cuánto trae (${edit.item.unidad})`, { inputMode: 'decimal' })}{txt('presentacion_nombre', 'Cómo viene', { placeholder: 'ej. paquete de 10' })}</div>
               <div className='grid grid-cols-2 gap-2'>{txt('cada_dias', 'Se le pide cada (días)', { inputMode: 'numeric' })}{txt('dias_entrega', 'Tarda en llegar (días)', { inputMode: 'numeric' })}</div>
             </div>}
@@ -116,13 +130,28 @@ export default function GunAjustes({ datos, rpc }) {
             <Receta receta={edit.item.receta} setReceta={r => set('receta', r)} insumos={ins.filter(i => i.activo)} excluir={edit.item.id} />
             {Object.keys(edit.item.receta || {}).length > 0 && txt('rinde', `Con esa receta salen (${edit.item.unidad})`, { inputMode: 'decimal' })}
           </>}
+          {edit.tipo === 'proveedor' && <>
+            {txt('nombre', 'Nombre del proveedor')}
+            <div className='grid grid-cols-2 gap-2'>{txt('whatsapp', 'WhatsApp', { inputMode: 'tel', placeholder: '300 123 4567' })}{txt('contacto', 'Contacto (opcional)')}</div>
+            <p className='text-sm font-semibold'>📅 ¿Qué días se le pide?</p>
+            <div className='flex gap-1 flex-wrap'>{DIAS3.map((d, k) => <button key={k} onClick={() => set('dias', (edit.item.dias || []).includes(k) ? edit.item.dias.filter(x => x !== k) : [...(edit.item.dias || []), k].sort())} className='rounded-full px-3 py-1.5 text-sm font-semibold' style={(edit.item.dias || []).includes(k) ? { background: VERDE, color: '#fff' } : { background: '#eee' }}>{d}</button>)}</div>
+            <div className='grid grid-cols-2 gap-2'>{txt('cada_dias', 'Cada cuántos días', { inputMode: 'numeric' })}{txt('dias_entrega', 'Tarda en llegar (días)', { inputMode: 'numeric' })}</div>
+            <p className='text-sm font-semibold'>📦 ¿Qué le compras?</p>
+            <div className='rounded-xl p-2 max-h-56 overflow-y-auto' style={{ background: CREMA }}>
+              {ins.filter(i => i.activo && !Object.keys(i.receta || {}).length).map(i => { const on = (edit.item.insumos || []).includes(i.id); return (
+                <label key={i.id} className='flex items-center gap-2 py-1 text-sm'><input type='checkbox' style={{ width: 20, height: 20, flex: 'none' }} checked={on} onChange={() => set('insumos', on ? edit.item.insumos.filter(x => x !== i.id) : [...(edit.item.insumos || []), i.id])} />
+                  <span className='flex-1 text-left'>{i.nombre}</span>{i.proveedor && i.proveedor !== edit.item.nombre && <span className='text-xs text-gray-500'>({i.proveedor})</span>}</label>) })}
+            </div>
+            {txt('nota', 'Nota (opcional)', { placeholder: 'ej. pedido mínimo, forma de pago' })}
+            {edit.item.id && <button onClick={async () => { if (window.confirm(`¿Borrar a ${edit.item.nombre}?`)) { await rpc('gun_borrar_proveedor', { p_id: edit.item.id }); setEdit(null) } }} className='text-xs underline' style={{ color: ROJO }}>Borrar proveedor</button>}
+          </>}
           {edit.tipo === 'usuario' && <>
             {txt('nombre', 'Nombre')}
             {!edit.item.id && txt('usuario', 'Usuario (sin espacios)', { autoCapitalize: 'none' })}
             <div className='space-y-1'>{ROLES.map(([k, l, d]) => <button key={k} onClick={() => set('rol', k)} className='w-full text-left rounded-xl border p-2 text-sm' style={edit.item.rol === k ? { background: VERDE, color: '#fff', borderColor: VERDE } : {}}><b>{l}</b> · {d}</button>)}</div>
             {txt('pin', edit.item.id ? 'PIN nuevo (déjalo vacío para no cambiarlo)' : 'PIN (mínimo 4 números)', { type: 'password', inputMode: 'numeric' })}
           </>}
-          {edit.item.id && <label className='flex items-center gap-2 text-sm'><input type='checkbox' checked={edit.item.activo !== false} onChange={e => set('activo', e.target.checked)} /> Activo</label>}
+          {edit.item.id && <label className='flex items-center gap-2 text-sm'><input type='checkbox' style={{ width: 20, height: 20, flex: 'none' }} checked={edit.item.activo !== false} onChange={e => set('activo', e.target.checked)} /> Activo</label>}
           {msg && <p className='text-sm' style={{ color: '#9B1C1C' }}>{msg}</p>}
           <Boton className='w-full' onClick={guardar}>Guardar</Boton>
         </Modal>

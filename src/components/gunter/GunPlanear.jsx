@@ -71,14 +71,16 @@ export default function GunPlanear({ datos, rpc, yo }) {
       setMsg('✓ Guardado'); recargar(); setTimeout(() => setMsg(null), 2500)
     } catch (e) { setMsg(e.message) }
   }
-  const provCfg = h.config.proveedores || {}
+  const provCfg = Object.fromEntries((datos.proveedores || []).map(pv => [pv.nombre, pv]))
   const hoyWd = new Date(hoyISO() + 'T12:00:00Z').getUTCDay()
   const tocaHoy = Object.keys(porProv).filter(pv => (provCfg[pv]?.dias || []).includes(hoyWd))
   async function diasProv(prov, d) {
-    const act = provCfg[prov]?.dias || []
-    const nuevo = { ...provCfg, [prov]: { ...(provCfg[prov] || {}), dias: act.includes(d) ? act.filter(x => x !== d) : [...act, d].sort() } }
-    try { await rpc('gun_guardar_config', { p_clave: 'proveedores', p_valor: nuevo }, false); recargar() } catch (e) { setMsg(e.message) }
+    const pv = provCfg[prov] || { nombre: prov, dias: [] }
+    const act = pv.dias || []
+    const suyos = datos.insumos.filter(i => i.proveedor === prov).map(i => i.id)
+    try { await rpc('gun_guardar_proveedor', { p: { id: pv.id || '', nombre: prov, whatsapp: pv.whatsapp || '', contacto: pv.contacto || '', nota: pv.nota || '', dias: act.includes(d) ? act.filter(x => x !== d) : [...act, d].sort(), insumos: suyos, activo: true } }) } catch (e) { setMsg(e.message) }
   }
+  const waProv = prov => { const n = String(provCfg[prov]?.whatsapp || '').replace(/[^0-9]/g, ''); return n ? (n.length === 10 ? '57' + n : n) : '' }
   function enviar(prov, xs) {
     rpc('gun_pedido_enviar', { p_proveedor: prov === 'Sin proveedor' ? '' : prov, p_items: xs.map(x => ({ insumo: x.i.id, nombre: x.i.nombre, unidad: x.i.unidad, paquetes: x.paquetes, presentacion_nombre: x.i.presentacion_nombre, cantidad: x.cantidad, costo_unit: x.i.costo_unit || 0 })) }, false).then(cargarPedidos).catch(e => setMsg(e.message))
   }
@@ -142,7 +144,7 @@ export default function GunPlanear({ datos, rpc, yo }) {
             return (
             <Tarjeta key={prov}>
               <div className='flex justify-between items-center mb-1'><h2 className='font-bold'>🚚 {prov}</h2><b>{pesos(xs.reduce((a, x) => a + x.costo, 0))}</b></div>
-              {admin && prov !== 'Sin proveedor' && <div className='flex items-center gap-1 flex-wrap mb-2 text-xs'><span className='text-gray-500 mr-1'>Se le pide los:</span>
+              {admin && prov !== 'Sin proveedor' && <div className='flex items-center gap-1 flex-wrap mb-2 text-xs'><span className='text-gray-500 mr-1'>{provCfg[prov]?.whatsapp ? '💬 ' + provCfg[prov].whatsapp + ' · ' : ''}Se le pide los:</span>
                 {DIAS3.map((d, k) => <button key={k} onClick={() => diasProv(prov, k)} className='rounded-full px-2 py-0.5 font-semibold' style={(provCfg[prov]?.dias || []).includes(k) ? { background: VERDE, color: '#fff' } : { background: '#eee' }}>{d}</button>)}</div>}
               {xs.map(x => (
                 <div key={x.i.id} className='flex justify-between gap-2 text-sm border-b py-2'>
@@ -150,7 +152,7 @@ export default function GunPlanear({ datos, rpc, yo }) {
                   <span className='text-right flex-none'><b style={{ color: ROJO }}>{x.paquetes} {x.i.presentacion_nombre || (x.i.unidad === 'und' ? 'und' : x.i.unidad)}</b>{x.costo > 0 && <span className='block text-xs text-gray-500'>{pesos(x.costo)}</span>}</span>
                 </div>))}
               {enCamino && <p className='text-xs mt-2' style={{ color: DORADO }}>⏳ Ya hay un pedido en camino de este proveedor (arriba).</p>}
-              {admin && <a href={`https://wa.me/?text=${encodeURIComponent(textoPedido(prov, xs))}`} onClick={() => enviar(prov, xs)} target='_blank' rel='noreferrer' className='block text-center mt-3 rounded-xl py-3 font-bold text-white' style={{ background: '#1FA855' }}>💬 Mandar pedido por WhatsApp</a>}
+              {admin && <a href={`https://wa.me/${waProv(prov)}?text=${encodeURIComponent(textoPedido(prov, xs))}`} onClick={() => enviar(prov, xs)} target='_blank' rel='noreferrer' className='block text-center mt-3 rounded-xl py-3 font-bold text-white' style={{ background: '#1FA855' }}>💬 Mandar pedido por WhatsApp</a>}
             </Tarjeta>) })}
         <p className='text-xs text-gray-500'>Para que el pedido sea exacto, en Ajustes → Insumos pon de cada uno: proveedor, cómo viene (ej. paquete de 10), cada cuántos días se pide y cuántos días tarda en llegar.</p>
       </>}
