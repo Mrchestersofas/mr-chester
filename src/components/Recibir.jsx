@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { etiqueta } from '@/lib/etapas'
+import { nombreSeccion as etiqueta } from '@/lib/seccionesMaterial'
 
 /* 📦 Recibir (taller): cada encargado confirma la materia prima que le llegó.
    Lo que se pidió en Compras aparece "por recibir" en la sección que lo usa.

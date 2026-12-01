@@ -2,7 +2,8 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { sumarHabiles } from '@/lib/planificador'
-import { SECCIONES, etiqueta } from '@/lib/etapas'
+import { SECCIONES_MAT } from '@/lib/seccionesMaterial'
+import InventarioSecciones from '@/components/InventarioSecciones'
 
 /* Compras simples: cada proveedor tiene días fijos y una lista con la cantidad de siempre.
    El día que toca, se ajusta la cantidad si hace falta, se pide por WhatsApp y queda registrado.
@@ -50,8 +51,11 @@ export default function Compras() {
     setProvs((data || []).map(p => ({ ...p, insumos: (p.insumos || []).filter(i => i.activo).sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre)) })))
   }
   useEffect(() => { cargar() }, [])
+  // Avisos del taller: "Se me está acabando"
+  const [avisos, setAvisos] = useState(0)
+  useEffect(() => { supabase.from('compra_solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente').then(r => setAvisos(r.count || 0)) }, [tab])
 
-  const tabs = [['hoy', 'Hoy'], ['semana', 'Semana'], ['telas', '🧵 Telas'], ['historial', 'Historial'], ['proveedores', 'Proveedores']]
+  const tabs = [['hoy', 'Hoy'], ['inventario', '📦 Inventario'], ['semana', 'Semana'], ['telas', '🧵 Telas'], ['historial', 'Historial'], ['proveedores', 'Proveedores']]
   return (
     <div className='p-4 max-w-2xl mx-auto'>
       <h1 className='text-xl font-medium mb-4'>Compras</h1>
@@ -61,9 +65,15 @@ export default function Compras() {
             className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap ${tab === k ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>{l}</button>
         ))}
       </div>
+      {avisos > 0 && tab !== 'inventario' && (
+        <button onClick={() => setTab('inventario')} className='w-full mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-sm'>
+          🙋 <b>{avisos} aviso(s) del taller:</b> se les está acabando material. Ver →
+        </button>
+      )}
       {error && <p className='mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700'>No se pudo cargar: {error}</p>}
       {provs === null ? <p className='text-gray-500'>Cargando…</p>
         : tab === 'hoy' ? <TabHoy provs={provs.filter(p => p.activo)} />
+        : tab === 'inventario' ? <InventarioSecciones />
         : tab === 'semana' ? <TabSemana provs={provs.filter(p => p.activo)} irA={() => setTab('hoy')} />
         : tab === 'telas' ? <TabTelas />
         : tab === 'historial' ? <TabHistorial />
@@ -707,8 +717,8 @@ function EditarProveedor({ p, cerrar, recargar }) {
               </div>
               <L t='Lo recibe en el taller'>
                 <select value={i.seccion || ''} onChange={e => setI(k, { seccion: e.target.value })}>
-                  <option value=''>Sin asignar (lo recibe el jefe de producción)</option>
-                  {SECCIONES.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}
+                  <option value=''>Sin asignar (lo recibe el jefe de taller)</option>
+                  {SECCIONES_MAT.map(x => <option key={x.key} value={x.key}>{x.emoji} {x.label}</option>)}
                 </select>
               </L>
             </div>
