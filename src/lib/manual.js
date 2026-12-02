@@ -10,7 +10,7 @@ export const TAMANOS = ['1.80', '2.00', '2.20']
 export const CHESTER = {
   '1.80': {
     largo: 180,
-    estructura: [[4, 153], [2, 154.5], [1, 146], [2, 131.5], [2, 126], ...CORTAS],
+    estructura: [[4, 153], [2, 154.5], [1, 146], [2, 131.5], [2, 126], ...CORTAS, [6, 73], [9, 15]], // actualizado dic 2026
     bastidores: { cant: 2, piezas: [[2, 57.5], [2, 53.7], [4, 49.2]] },
     asiento: { cant: 2, ancho: 57.5, fondo: 54 },
   },
