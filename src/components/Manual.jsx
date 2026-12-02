@@ -105,12 +105,12 @@ function Espumado({ t }) {
           <text x='40' y={22 + 100 * k + 14} fontSize='11' fill='#5F5E5A'>Gris = tira de 8 cm para empates{L > 200 ? ` · + ${L - 200} cm en tiras` : ''}{L < 200 ? ` · sobra ${200 - L} cm` : ''}</text>
           <g transform='translate(0,185)'>
             <text x='40' y='14' fontSize='12' fill='#72243E' fontWeight='600'>Lámina 2 · brazos</text>
-            <rect x='40' y='22' width={100 * k} height={90 * k} fill='#F4C0D1' stroke='#993556' />
-            <rect x={40 + 100 * k} y='22' width={100 * k} height={90 * k} fill='#F4C0D1' stroke='#993556' />
-            <path d={`M40 ${22 + 90 * k}Q72 ${22 + 58 * k} 50 ${22 + 28 * k}L40 ${22 + 22 * k}Z`} fill='#fff' stroke='#993556' />
-            <path d={`M${40 + 200 * k} ${22 + 90 * k}Q${8 + 200 * k} ${22 + 58 * k} ${30 + 200 * k} ${22 + 28 * k}L${40 + 200 * k} ${22 + 22 * k}Z`} fill='#fff' stroke='#993556' />
-            <text x={40 + 50 * k} y={22 + 45 * k} fontSize='13' textAnchor='middle' fill='#72243E'>Brazo 100 × 90</text>
-            <text x={40 + 150 * k} y={22 + 45 * k} fontSize='13' textAnchor='middle' fill='#72243E'>Brazo 100 × 90</text>
+            <rect x='40' y='22' width={100 * k} height={100 * k} fill='#F4C0D1' stroke='#993556' />
+            <rect x={40 + 100 * k} y='22' width={100 * k} height={100 * k} fill='#F4C0D1' stroke='#993556' />
+            <path d={`M40 ${22 + 100 * k}Q72 ${22 + 66 * k} 50 ${22 + 32 * k}L40 ${22 + 24 * k}Z`} fill='#fff' stroke='#993556' />
+            <path d={`M${40 + 200 * k} ${22 + 100 * k}Q${8 + 200 * k} ${22 + 66 * k} ${30 + 200 * k} ${22 + 32 * k}L${40 + 200 * k} ${22 + 24 * k}Z`} fill='#fff' stroke='#993556' />
+            <text x={40 + 50 * k} y={22 + 45 * k} fontSize='13' textAnchor='middle' fill='#72243E'>Brazo 100 × 100</text>
+            <text x={40 + 150 * k} y={22 + 45 * k} fontSize='13' textAnchor='middle' fill='#72243E'>Brazo 100 × 100</text>
           </g>
         </svg>
         <p className='text-xs text-gray-500'>Blanco = media luna que se recorta (tamaño ❓).</p>

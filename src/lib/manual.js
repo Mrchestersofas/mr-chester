@@ -39,7 +39,7 @@ export function espumado(t) {
       nota: 'Lámina de 2 × 1 m. Sobra una tira de 8 × 200 cm que se guarda para empates.',
       piezas: [
         { pieza: 'Espaldar', cant: 1, medida: `${Math.min(m.largo, 200)} × 92`, extra: m.largo > 200 ? `+ ${m.largo - 200} cm en tiras` : '', forma: 'Media luna a cada lado' },
-        { pieza: 'Brazos', cant: 2, medida: '100 × 90', extra: '1 lámina partida por la mitad', forma: 'Media luna por fuera' },
+        { pieza: 'Brazos', cant: 2, medida: '100 × 100', extra: '1 lámina partida por la mitad, sin sobrante', forma: 'Media luna por fuera' },
       ],
     },
     {
