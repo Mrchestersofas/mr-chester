@@ -22,7 +22,7 @@ export const CHESTER = {
   },
   '2.20': {
     largo: 220,
-    estructura: [[4, 193], [2, 194.5], [1, 186], [2, 171.5], [2, 166], ...CORTAS],
+    estructura: [[4, 193], [2, 194.5], [1, 186], [2, 171.5], [2, 166], ...CORTAS, [8, 73], [12, 15]], // actualizado dic 2026
     bastidores: { cant: 3, piezas: [[2, 52], [2, 48.2], [4, 49.2]] },
     asiento: { cant: 3, ancho: 53, fondo: 54 },
   },
