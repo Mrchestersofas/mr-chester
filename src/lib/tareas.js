@@ -37,11 +37,13 @@ export const GRUPOS = [
 const sinTildes = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 const CLAVES = [
+  ['fabrica_nueva', ['fabrica nueva', 'bodega nueva', 'nueva fabrica', 'traslado', 'trasteo']],
+  ['ninos', ['ninos', 'jacky', 'stephanie', 'steffi', 'examen', 'examenes', 'estudiar', 'estudios', 'semestrales']],
   ['gunter', ['gunter', 'gunther', 'salchicha', 'salchichas']],
   ['nuts', ['nuts', 'nueces', 'mr nuts']],
   ['fabrica', ['fabrica', 'taller', 'esqueleto', 'esqueleteria', 'espumado', 'tapizado']],
   ['cch', ['colegio', 'cch', 'junta']],
-  ['personal', ['casa', 'personal', 'gym', 'ninos']],
+  ['personal', ['casa', 'personal', 'gym']],
   ['chester', ['chester', 'tienda', 'cliente', 'pedido']],
 ]
 
