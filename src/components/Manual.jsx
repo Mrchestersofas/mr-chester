@@ -16,7 +16,7 @@ export default function Manual() {
         <div className='text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1'>Chester · Cheers, Manchester, Picadilly</div>
         <div className='flex gap-2'>
           {TAMANOS.map(x => (
-            <button key={x} onClick={() => setT(x)} className={`flex-1 py-2.5 rounded-xl font-bold text-lg ${t === x ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200'}`}>{x} m</button>
+            <button key={x} onClick={() => setT(x)} className={`flex-1 py-2.5 rounded-xl font-bold text-lg ${t === x ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200'}`}>{x === 'Poltrona' ? 'Poltrona' : `${x} m`}</button>
           ))}
         </div>
       </div>
@@ -34,7 +34,7 @@ export default function Manual() {
         </div>
       )}
       {sec === 'esq' && (vista === 'plano' ? <Esqueleto m={m} t={t} /> : <Pendiente que='el paso a paso del armado del esqueleto' />)}
-      {sec === 'esp' && (vista === 'plano' ? <Espumado t={t} /> : <Pasos t={t} />)}
+      {sec === 'esp' && (!m.asiento ? <Pendiente que='la espuma de la poltrona' /> : vista === 'plano' ? <Espumado t={t} /> : <Pasos t={t} />)}
       {sec === 'tela' && <Pendiente que={vista === 'plano' ? 'los moldes y el plano de tendido de la tela' : 'el paso a paso del corte y la costura'} />}
       {sec === 'pend' && (
         <div className='card space-y-2'>
@@ -72,7 +72,7 @@ function Esqueleto({ m, t }) {
           <g fontSize='12' fill='#633806' textAnchor='middle'>
             <text x='190' y='103'>Espaldar en escalera</text>
             <text x='190' y='203'>Brazos en escalera + chapera curva</text>
-            <text x='190' y='285'>Base · {m.bastidores.cant} bastidores de asiento encima</text>
+            <text x='190' y='285'>Base · {m.bastidores.cant} {m.bastidores.cant === 1 ? 'bastidor' : 'bastidores'} de asiento encima</text>
           </g>
         </svg>
       </div>
@@ -82,8 +82,8 @@ function Esqueleto({ m, t }) {
         <Tabla cabeza={['Cant.', 'Largo (cm)']} filas={m.estructura.map(([c, l]) => [c, num(l)])} />
       </div>
       <div className='card'>
-        <h3 className='font-bold mb-1'>Bastidores · {m.bastidores.cant} iguales</h3>
-        <p className='text-xs text-gray-500 mb-1'>Cada bastidor lleva:</p>
+        <h3 className='font-bold mb-1'>Bastidores · {m.bastidores.cant === 1 ? '1' : `${m.bastidores.cant} iguales`}</h3>
+        {m.bastidores.cant > 1 && <p className='text-xs text-gray-500 mb-1'>Cada bastidor lleva:</p>}
         <Tabla cabeza={['Cant.', 'Largo (cm)']} filas={m.bastidores.piezas.map(([c, l]) => [c, num(l)])} />
       </div>
       <div className='card'>
@@ -91,7 +91,7 @@ function Esqueleto({ m, t }) {
         <Tabla cabeza={['Cant.', 'Medida', 'Tabla']} filas={[[CHAPERAS.cant, CHAPERAS.alto ? `${CHAPERAS.alto} × ${CHAPERAS.ancho}` : '❓', CHAPERAS.tabla || '❓']]} />
         <p className='text-xs text-gray-500 mt-1'>Van al frente de cada brazo, con la curva.</p>
       </div>
-      <p className='text-xs text-gray-400 text-center'>Chester {t} m · medidas en centímetros</p>
+      <p className='text-xs text-gray-400 text-center'>{t === 'Poltrona' ? 'Poltrona Cheers' : `Chester ${t} m`} · medidas en centímetros</p>
     </div>
   )
 }

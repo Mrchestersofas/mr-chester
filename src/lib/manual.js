@@ -5,7 +5,7 @@
 
 const CORTAS = [[12, 71], [2, 75], [2, 51]]
 
-export const TAMANOS = ['1.80', '2.00', '2.20']
+export const TAMANOS = ['1.80', '2.00', '2.20', 'Poltrona']
 
 export const CHESTER = {
   '1.80': {
@@ -25,6 +25,12 @@ export const CHESTER = {
     estructura: [[4, 193], [2, 194.5], [1, 186], [2, 171.5], [2, 166], ...CORTAS, [8, 73], [12, 15]], // actualizado dic 2026
     bastidores: { cant: 3, piezas: [[2, 52], [2, 48.2], [4, 49.2]] },
     asiento: { cant: 3, ancho: 53, fondo: 54 },
+  },
+  Poltrona: {
+    largo: null, // espuma de la poltrona: por documentar
+    estructura: [[4, 93], [2, 94.5], [1, 86], [2, 71.5], [2, 66], ...CORTAS, [4, 73], [6, 15]], // actualizado dic 2026
+    bastidores: { cant: 1, piezas: [[2, 56], [2, 52], [4, 49.2]] },
+    asiento: null,
   },
 }
 
