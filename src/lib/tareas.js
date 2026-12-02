@@ -88,3 +88,20 @@ export function linkPersona(token) {
   const base = typeof window !== 'undefined' ? window.location.origin : 'https://mrchester-produccion.vercel.app'
   return `${base}/t/${token}`
 }
+
+/* 🎤 Dictar: usa el reconocimiento de voz del navegador (Chrome, Safari).
+   Devuelve una función para parar, o null si el navegador no lo permite. */
+export function puedeDictar() {
+  return typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition)
+}
+export function dictar({ alTexto, alTerminar, alError }) {
+  const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)
+  if (!SR) return null
+  const r = new SR()
+  r.lang = 'es-CO'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1
+  r.onresult = e => { let t = ''; for (const res of e.results) t += res[0].transcript; alTexto(t, e.results[e.results.length - 1].isFinal) }
+  r.onerror = e => alError && alError(e.error)
+  r.onend = () => alTerminar && alTerminar()
+  try { r.start() } catch (e) { alError && alError('no-start'); return null }
+  return () => { try { r.stop() } catch (e) {} }
+}

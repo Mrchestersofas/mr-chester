@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { supabase } from '@/lib/supabase'
-import { GRUPOS, grupo, fechaCorta, hoyKey, sumarDias } from '@/lib/tareas'
+import { GRUPOS, grupo, fechaCorta, hoyKey, sumarDias, puedeDictar, dictar } from '@/lib/tareas'
 
 /* Link compartido de tareas (sin clave): Juan Pablo, Mónica, Luis…
    Cada uno ve solo los proyectos que Joseph le asignó, marca hechas y anota nuevas. */
@@ -107,6 +107,7 @@ function Fila({ t, proy, resp, yo, marcar }) {
 function Nueva({ d, token, cerrar, listo }) {
   const [f, setF] = useState({ titulo: '', proyecto: d.proyectos[0]?.key || '', responsable: d.yo.id, fecha: '' })
   const [ocupado, setOcupado] = useState(false)
+  const mic = useMicrofono({ onTexto: t => setF(x => ({ ...x, titulo: t })) })
   async function guardar(e) {
     e.preventDefault()
     if (!f.titulo.trim()) return
@@ -119,7 +120,12 @@ function Nueva({ d, token, cerrar, listo }) {
   const fechas = [['', 'Sin fecha'], [hoyKey(), 'Hoy'], [sumarDias(1), 'Mañana'], [sumarDias(7), 'En 1 semana']]
   return (
     <form onSubmit={guardar} className='rounded-xl bg-white border border-gray-300 p-3 space-y-3'>
-      <textarea rows={2} value={f.titulo} onChange={e => setF({ ...f, titulo: e.target.value })} placeholder='¿Qué hay que hacer?' autoFocus aria-label='Tarea' />
+      <div className='flex gap-2 items-start'>
+        <textarea rows={2} value={f.titulo} onChange={e => setF({ ...f, titulo: e.target.value })} placeholder={mic.oyendo ? 'Te escucho… 🎙️' : '¿Qué hay que hacer? Escribe o toca 🎤'} aria-label='Tarea' className='flex-1' />
+        <button type='button' onClick={() => mic.tocar(f.titulo)} aria-label={mic.oyendo ? 'Parar de escuchar' : 'Dictar tarea'}
+          className={`shrink-0 w-12 h-12 rounded-full text-xl flex items-center justify-center ${mic.oyendo ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-900 text-white'}`}>{mic.oyendo ? '■' : '🎤'}</button>
+      </div>
+      {mic.aviso && <p className='text-xs text-amber-700'>{mic.aviso}</p>}
       <div className='grid grid-cols-2 gap-2'>
         {d.proyectos.length > 1 && (
           <select value={f.proyecto} onChange={e => setF({ ...f, proyecto: e.target.value })} aria-label='Proyecto'>
@@ -144,4 +150,24 @@ function Nueva({ d, token, cerrar, listo }) {
       </div>
     </form>
   )
+}
+
+function useMicrofono({ onTexto }) {
+  const [oyendo, setOyendo] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const parar = useRef(null)
+  const base = useRef('')
+  function tocar(actual) {
+    if (oyendo) { parar.current && parar.current(); return }
+    if (!puedeDictar()) { setAviso('En este celular usa el 🎤 del teclado para dictar.'); return }
+    base.current = actual ? actual.trim() + ' ' : ''
+    setAviso('')
+    parar.current = dictar({
+      alTexto: t => onTexto(base.current + t),
+      alTerminar: () => setOyendo(false),
+      alError: e => { setOyendo(false); setAviso(e === 'not-allowed' ? 'Dale permiso al micrófono para poder dictar.' : e === 'no-speech' ? 'No te escuché, intenta otra vez.' : 'Usa el 🎤 del teclado para dictar.') },
+    })
+    if (parar.current) setOyendo(true)
+  }
+  return { tocar, oyendo, aviso }
 }

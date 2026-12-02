@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { GRUPOS, grupo, fechaCorta, hoyKey, sumarDias, leerTexto, linkPersona } from '@/lib/tareas'
+import { GRUPOS, grupo, fechaCorta, hoyKey, sumarDias, leerTexto, linkPersona, puedeDictar, dictar } from '@/lib/tareas'
 
 /* ✅ Tareas: todo lo pendiente por proyecto, responsable y fecha.
    Las tareas viven en mi_tareas (las mismas de Mi Día). Cada persona (Juan Pablo, Mónica…)
@@ -139,6 +139,7 @@ function Rapida({ proyectos, personas, proyectoActual, listo }) {
   const [tocado, setTocado] = useState({})
   const [ocupado, setOcupado] = useState(false)
   const activas = personas.filter(p => p.activo)
+  const mic = useMicrofono({ onTexto: setTexto })
 
   // Lo que se escribe propone proyecto, responsable y fecha (si no los cambiaste a mano)
   const leido = useMemo(() => leerTexto(texto, activas), [texto, personas])
@@ -162,7 +163,12 @@ function Rapida({ proyectos, personas, proyectoActual, listo }) {
   const fechas = [['', 'Sin fecha'], [hoyKey(), 'Hoy'], [sumarDias(1), 'Mañana'], [sumarDias(7), 'En 1 semana']]
   return (
     <form onSubmit={guardar} className='card space-y-2'>
-      <input value={texto} onChange={e => setTexto(e.target.value)} placeholder='Ej: Llamar proveedor de salchichas el viernes Juan Pablo' aria-label='Nueva tarea' className='text-base' />
+      <div className='flex gap-2'>
+        <input value={texto} onChange={e => setTexto(e.target.value)} placeholder={mic.oyendo ? 'Te escucho… 🎙️' : 'Escribe o toca 🎤 y habla'} aria-label='Nueva tarea' className='text-base flex-1' />
+        <button type='button' onClick={() => mic.tocar(texto)} aria-label={mic.oyendo ? 'Parar de escuchar' : 'Dictar tarea'}
+          className={`shrink-0 w-12 h-12 rounded-full text-xl flex items-center justify-center ${mic.oyendo ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-900 text-white'}`}>{mic.oyendo ? '■' : '🎤'}</button>
+      </div>
+      {mic.aviso && <p className='text-xs text-amber-700'>{mic.aviso}</p>}
       {texto.trim() && (
         <>
           <div className='grid grid-cols-2 gap-2'>
@@ -334,4 +340,24 @@ function EditarPersona({ p, proyectos, cerrar, listo }) {
 
 function L({ t, children }) {
   return <div><label className='text-xs text-gray-500 mb-1 block'>{t}</label>{children}</div>
+}
+
+function useMicrofono({ onTexto }) {
+  const [oyendo, setOyendo] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const parar = useRef(null)
+  const base = useRef('')
+  function tocar(actual) {
+    if (oyendo) { parar.current && parar.current(); return }
+    if (!puedeDictar()) { setAviso('En este celular usa el 🎤 del teclado para dictar.'); return }
+    base.current = actual ? actual.trim() + ' ' : ''
+    setAviso('')
+    parar.current = dictar({
+      alTexto: t => onTexto(base.current + t),
+      alTerminar: () => setOyendo(false),
+      alError: e => { setOyendo(false); setAviso(e === 'not-allowed' ? 'Dale permiso al micrófono para poder dictar.' : e === 'no-speech' ? 'No te escuché, intenta otra vez.' : 'Usa el 🎤 del teclado para dictar.') },
+    })
+    if (parar.current) setOyendo(true)
+  }
+  return { tocar, oyendo, aviso }
 }
