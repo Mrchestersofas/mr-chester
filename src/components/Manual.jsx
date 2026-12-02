@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CHESTER, TAMANOS, CHAPERAS, PENDIENTES, espumado, num } from '@/lib/manual'
+import { CHESTER, TAMANOS, CHAPERAS, PENDIENTES, espumado, pasosEspumado, num } from '@/lib/manual'
 
 /* 📖 Manual de fábrica: cómo se corta y arma cada sofá.
    Se usa en el ERP (/manual) y en el Taller (pestaña Manual). */
@@ -20,13 +20,14 @@ export default function Manual() {
         </div>
       </div>
       <div className='flex gap-2'>
-        {[['esq', '🪵 Esqueletería'], ['esp', '🧽 Espumado'], ['pend', '❓ Falta']].map(([k, l]) => (
+        {[['esq', '🪵 Esqueleto'], ['esp', '🧽 Espuma'], ['pasos', '✂️ Paso a paso'], ['pend', '❓ Falta']].map(([k, l]) => (
           <button key={k} onClick={() => setSec(k)} className={`flex-1 py-2 rounded-lg text-sm font-semibold ${sec === k ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-white border border-gray-200 text-gray-600'}`}>{l}</button>
         ))}
       </div>
 
       {sec === 'esq' && <Esqueleto m={m} t={t} />}
       {sec === 'esp' && <Espumado t={t} />}
+      {sec === 'pasos' && <Pasos t={t} />}
       {sec === 'pend' && (
         <div className='card space-y-2'>
           <p className='text-sm text-gray-600'>Esto falta por documentar. Cuando lo tengas, mándale a Claude fotos o medidas.</p>
@@ -122,6 +123,32 @@ function Espumado({ t }) {
           {g.nota && <p className='text-xs text-gray-500 mt-1'>{g.nota}</p>}
         </div>
       ))}
+    </div>
+  )
+}
+
+function Pasos({ t }) {
+  const pasos = pasosEspumado(t)
+  const [hecho, setHecho] = useState({})
+  const n = Object.values(hecho).filter(Boolean).length
+  return (
+    <div className='space-y-3'>
+      <div className='flex items-center justify-between'>
+        <h3 className='font-bold'>🧽 Corte de espuma · Chester {t} m</h3>
+        <span className='text-sm text-gray-500'>{n}/{pasos.length}</span>
+      </div>
+      <div className='h-2 rounded-full bg-gray-200 overflow-hidden'><div className='h-full bg-green-600 transition-all' style={{ width: `${(n / pasos.length) * 100}%` }} /></div>
+      {pasos.map((p, i) => (
+        <button key={i} onClick={() => setHecho({ ...hecho, [i]: !hecho[i] })} className={`w-full text-left flex gap-3 rounded-xl border p-3 ${hecho[i] ? 'bg-green-50 border-green-300' : 'bg-white border-gray-200'}`}>
+          <span className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold ${hecho[i] ? 'bg-green-600 text-white' : 'bg-gray-900 text-white'}`}>{hecho[i] ? '✓' : i + 1}</span>
+          <span className='min-w-0'>
+            <span className={`block font-semibold ${hecho[i] ? 'line-through text-gray-400' : ''}`}>{p.titulo}</span>
+            <span className='block text-sm text-gray-600'>{p.texto}</span>
+          </span>
+        </button>
+      ))}
+      {n === pasos.length && <p className='rounded-xl bg-green-600 text-white text-center font-bold py-3'>🎉 Espuma lista para este sofá</p>}
+      <button className='btn w-full' onClick={() => setHecho({})}>Empezar otro sofá</button>
     </div>
   )
 }

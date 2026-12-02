@@ -66,3 +66,20 @@ export const PENDIENTES = [
 ]
 
 export const num = n => String(n).replace('.', ',').replace(/,5$/, '½')
+
+// Paso a paso del corte de espuma (borrador para confirmar con espumado)
+export function pasosEspumado(t) {
+  const m = CHESTER[t], L = m.largo
+  const largoEsp = L === 200 ? 'Deja el largo completo de 200 cm.' : L < 200 ? `Corta la lámina a ${L} cm de largo; el sobrante (${200 - L} cm) se guarda para empates.` : `Usa la lámina completa (200 cm) y completa los ${L - 200} cm que faltan pegando tiras de empate.`
+  return [
+    { titulo: 'Alista las láminas', texto: `Saca 2 láminas de rosada 8, 1 de rosada 3 y 1 de gris 8. Revisa que estén limpias y sin huecos.` },
+    { titulo: 'Rosada 8 · tira de empates', texto: 'En la primera lámina marca 8 cm a lo largo de un borde y córtala. Esa tira de 8 × 200 se guarda para empates.' },
+    { titulo: 'Rosada 8 · espaldar', texto: `Lo que queda (92 cm de ancho) es el espaldar. ${largoEsp}` },
+    { titulo: 'Espaldar · medias lunas', texto: 'Marca la media luna en cada lado del espaldar con la plantilla y córtala.' },
+    { titulo: 'Rosada 8 · brazos', texto: 'En la segunda lámina marca la mitad (100 cm) y córtala. Salen 2 brazos de 100 × 100; no sobra nada.' },
+    { titulo: 'Brazos · medias lunas', texto: 'Marca la media luna en el lado de afuera de cada brazo y córtala.' },
+    { titulo: 'Rosada 3 · chaperas y frente', texto: `A lo largo de la lámina marca 12, 12 y 18 cm. Corta 2 chaperas de 12 × 200 y el frente de 18 × ${L}. Lo que sobra se guarda para el siguiente sofá.` },
+    { titulo: 'Gris 8 · asientos', texto: `Marca ${m.asiento.cant} asientos de ${String(m.asiento.ancho).replace('.', ',')} × ${m.asiento.fondo} en una esquina de la lámina (para que sobre un pedazo grande) y córtalos.` },
+    { titulo: 'Marca y entrega', texto: 'Escribe en cada pieza el número del pedido y qué es (espaldar, brazo, asiento…). Deja todo junto para el siguiente paso.' },
+  ]
+}
