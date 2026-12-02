@@ -5,6 +5,7 @@ import VistaTaller from '@/components/VistaTaller'
 import MiTrabajo from '@/components/MiTrabajo'
 import Recibir from '@/components/Recibir'
 import Inventario from '@/components/Inventario'
+import Manual from '@/components/Manual'
 import { SECCIONES, normalizar, etiqueta, notaTaller } from '@/lib/etapas'
 
 /* Taller: página para los encargados de sección y el jefe de producción.
@@ -95,14 +96,15 @@ function Taller() {
               </div>
               {error && <p className='mb-3 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700'>{error}</p>}
               {(
-                <div className='flex gap-2 mb-4'>
-                  {(u.rol !== 'jefe' && u.seccion ? [['mio', '🔨 Mi trabajo'], ['semana', '📅 Semana'], ['recibir', '📦 Recibir'], ['inventario', '📋 Inventario']] : [['mio', '🏭 Producción'], ['recibir', '📦 Recibir'], ['inventario', '📋 Inventario']]).map(([k, l]) => (
-                    <button key={k} onClick={() => setVista(k)} className={`flex-1 px-1 py-2.5 text-xs sm:text-sm font-semibold rounded-lg whitespace-nowrap ${vista === k ? 'text-white' : 'bg-white border border-gray-200 text-gray-600'}`} style={vista === k ? { background: NEGRO } : {}}>{l}</button>
+                <div className='grid grid-cols-3 gap-2 mb-4'>
+                  {(u.rol !== 'jefe' && u.seccion ? [['mio', '🔨 Mi trabajo'], ['semana', '📅 Semana'], ['recibir', '📦 Recibir'], ['inventario', '📋 Inventario'], ['manual', '📖 Manual']] : [['mio', '🏭 Producción'], ['recibir', '📦 Recibir'], ['inventario', '📋 Inventario'], ['manual', '📖 Manual']]).map(([k, l]) => (
+                    <button key={k} onClick={() => setVista(k)} className={`px-1 py-2.5 text-sm font-semibold rounded-lg whitespace-nowrap ${vista === k ? 'text-white' : 'bg-white border border-gray-200 text-gray-600'}`} style={vista === k ? { background: NEGRO } : {}}>{l}</button>
                   ))}
                 </div>
               )}
               {vista === 'recibir' ? <Recibir cred={cred} jefe={u.rol === 'jefe'} />
               : vista === 'inventario' ? <Inventario cred={cred} />
+              : vista === 'manual' ? <Manual />
               : u.rol !== 'jefe' && u.seccion && vista === 'mio' ? (
                 <MiTrabajo items={items} tiempos={datos?.tiempos || []} seccion={u.seccion} terminar={it => mover(it, 1)} cortar={cortar} />
               ) : <VistaTaller
