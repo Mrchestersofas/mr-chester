@@ -139,16 +139,110 @@ function Pasos({ t }) {
       </div>
       <div className='h-2 rounded-full bg-gray-200 overflow-hidden'><div className='h-full bg-green-600 transition-all' style={{ width: `${(n / pasos.length) * 100}%` }} /></div>
       {pasos.map((p, i) => (
-        <button key={i} onClick={() => setHecho({ ...hecho, [i]: !hecho[i] })} className={`w-full text-left flex gap-3 rounded-xl border p-3 ${hecho[i] ? 'bg-green-50 border-green-300' : 'bg-white border-gray-200'}`}>
-          <span className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold ${hecho[i] ? 'bg-green-600 text-white' : 'bg-gray-900 text-white'}`}>{hecho[i] ? '✓' : i + 1}</span>
-          <span className='min-w-0'>
-            <span className={`block font-semibold ${hecho[i] ? 'line-through text-gray-400' : ''}`}>{p.titulo}</span>
-            <span className='block text-sm text-gray-600'>{p.texto}</span>
+        <button key={i} onClick={() => setHecho({ ...hecho, [i]: !hecho[i] })} className={`w-full text-left rounded-xl border p-3 ${hecho[i] ? 'bg-green-50 border-green-300' : 'bg-white border-gray-200'}`}>
+          <span className='flex gap-3'>
+            <span className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold ${hecho[i] ? 'bg-green-600 text-white' : 'bg-gray-900 text-white'}`}>{hecho[i] ? '✓' : i + 1}</span>
+            <span className='min-w-0'>
+              <span className={`block font-semibold ${hecho[i] ? 'line-through text-gray-400' : ''}`}>{p.titulo}</span>
+              <span className='block text-sm text-gray-600'>{p.texto}</span>
+            </span>
           </span>
+          {!hecho[i] && <span className='block mt-2'><Dibujo paso={i} t={t} /></span>}
         </button>
       ))}
       {n === pasos.length && <p className='rounded-xl bg-green-600 text-white text-center font-bold py-3'>🎉 Espuma lista para este sofá</p>}
       <button className='btn w-full' onClick={() => setHecho({})}>Empezar otro sofá</button>
     </div>
+  )
+}
+
+/* ✏️ Dibujo de cada paso del corte de espuma: lámina de 200 × 100 cm a escala.
+   Rojo = lo que se corta en este paso · color = pieza que sale · gris claro = ya cortado o sobrante */
+const ESP = { r8: ['#F4C0D1', '#993556', 'Rosada 8'], r3: ['#FBEAF0', '#993556', 'Rosada 3'], g8: ['#D3D1C7', '#5F5E5A', 'Gris 8'] }
+const K = 1.3, X0 = 20, Y0 = 26
+const px = c => X0 + c * K, py = c => Y0 + c * K
+
+function Lamina({ tipo, titulo, children }) {
+  const [f, b, nombre] = ESP[tipo]
+  return (
+    <svg viewBox='0 0 300 168' className='w-full' role='img' aria-label={titulo}>
+      <text x={X0} y='16' fontSize='12' fontWeight='600' fill={b}>{nombre} · {titulo}</text>
+      <rect x={X0} y={Y0} width={200 * K} height={100 * K} fill='#F7F7F5' stroke={b} strokeDasharray='4 3' />
+      {children(f, b)}
+    </svg>
+  )
+}
+const Corte = ({ x1, y1, x2, y2 }) => <line x1={px(x1)} y1={py(y1)} x2={px(x2)} y2={py(y2)} stroke='#DC2626' strokeWidth='2.5' strokeDasharray='6 4' />
+const Pieza = ({ x, y, w, h, f, b, txt, on = true }) => (
+  <g>
+    <rect x={px(x)} y={py(y)} width={w * K} height={h * K} fill={on ? f : '#ECEAE4'} stroke={on ? b : '#B4B2A9'} />
+    {txt && <text x={px(x + w / 2)} y={py(y + h / 2) + 4} fontSize={h * K < 18 ? 10 : 12} textAnchor='middle' fill={on ? '#2C2C2A' : '#888780'}>{txt}</text>}
+  </g>
+)
+const Luna = ({ x, lado, y0, y1, on }) => {
+  const d = lado === 'izq' ? 1 : -1, bx = px(x)
+  return <path d={`M${bx} ${py(y1)}Q${bx + d * 28} ${(py(y0) + py(y1)) / 2 + 8} ${bx + d * 9} ${py(y0) + 6}L${bx} ${py(y0)}Z`} fill='#fff' stroke={on ? '#DC2626' : '#B4B2A9'} strokeWidth={on ? 2.5 : 1} strokeDasharray={on ? '6 4' : ''} />
+}
+
+function Dibujo({ paso, t }) {
+  const m = CHESTER[t], L = m.largo, Le = Math.min(L, 200)
+  const a = m.asiento
+  if (paso === 0) return (
+    <svg viewBox='0 0 300 120' className='w-full' role='img' aria-label='Láminas para un sofá'>
+      {[['r8', 'Rosada 8'], ['r8', 'Rosada 8'], ['r3', 'Rosada 3'], ['g8', 'Gris 8']].map(([k, n], i) => (
+        <g key={i}><rect x={10 + i * 72} y='20' width='64' height='40' fill={ESP[k][0]} stroke={ESP[k][1]} /><text x={42 + i * 72} y='78' fontSize='11' textAnchor='middle' fill='#444441'>{n}</text><text x={42 + i * 72} y='94' fontSize='10' textAnchor='middle' fill='#888780'>200 × 100</text></g>
+      ))}
+    </svg>
+  )
+  if (paso <= 3) return (
+    <Lamina tipo='r8' titulo='lámina 1'>
+      {(f, b) => <>
+        <Pieza x={0} y={92} w={200} h={8} f='#D3D1C7' b='#5F5E5A' txt='Tira empates 8 × 200' on={paso === 1} />
+        <Pieza x={0} y={0} w={Le} h={92} f={f} b={b} txt={paso >= 2 ? `Espaldar ${Le} × 92` : ''} on={paso >= 2} />
+        {paso === 1 && <Corte x1={0} y1={92} x2={200} y2={92} />}
+        {paso === 2 && L < 200 && <Corte x1={L} y1={0} x2={L} y2={92} />}
+        {paso === 2 && L > 200 && <text x={px(200) - 4} y={py(46)} fontSize='11' textAnchor='end' fill='#DC2626'>+ {L - 200} cm en tiras →</text>}
+        {paso === 3 && <><Luna x={0} lado='izq' y0={20} y1={92} on /><Luna x={Le} lado='der' y0={20} y1={92} on /></>}
+      </>}
+    </Lamina>
+  )
+  if (paso <= 5) return (
+    <Lamina tipo='r8' titulo='lámina 2'>
+      {(f, b) => <>
+        <Pieza x={0} y={0} w={100} h={100} f={f} b={b} txt='Brazo 100 × 100' />
+        <Pieza x={100} y={0} w={100} h={100} f={f} b={b} txt='Brazo 100 × 100' />
+        {paso === 4 && <Corte x1={100} y1={0} x2={100} y2={100} />}
+        {paso === 5 && <><Luna x={0} lado='izq' y0={22} y1={100} on /><Luna x={200} lado='der' y0={22} y1={100} on /></>}
+      </>}
+    </Lamina>
+  )
+  if (paso === 6) return (
+    <Lamina tipo='r3' titulo='chaperas y frente'>
+      {(f, b) => <>
+        <Pieza x={0} y={0} w={200} h={12} f={f} b={b} txt='Chapera 12 × 200' />
+        <Pieza x={0} y={12} w={200} h={12} f={f} b={b} txt='Chapera 12 × 200' />
+        <Pieza x={0} y={24} w={L > 200 ? 200 : L} h={18} f='#ED93B1' b={b} txt={`Frente 18 × ${L}`} />
+        <Corte x1={0} y1={12} x2={200} y2={12} /><Corte x1={0} y1={24} x2={200} y2={24} /><Corte x1={0} y1={42} x2={200} y2={42} />
+        {L < 200 && <Corte x1={L} y1={24} x2={L} y2={42} />}
+        <text x={px(100)} y={py(72)} fontSize='11' textAnchor='middle' fill='#888780'>Sobrante · se guarda</text>
+      </>}
+    </Lamina>
+  )
+  if (paso === 7) return (
+    <Lamina tipo='g8' titulo='asientos'>
+      {(f, b) => <>
+        {Array.from({ length: a.cant }, (_, i) => <Pieza key={i} x={i * a.ancho} y={0} w={a.ancho} h={a.fondo} f={f} b={b} txt={`${num(a.ancho)}×${a.fondo}`} />)}
+        {Array.from({ length: a.cant }, (_, i) => <Corte key={'c' + i} x1={(i + 1) * a.ancho} y1={0} x2={(i + 1) * a.ancho} y2={a.fondo} />)}
+        <Corte x1={0} y1={a.fondo} x2={a.cant * a.ancho} y2={a.fondo} />
+        <text x={px(170)} y={py(80)} fontSize='11' textAnchor='middle' fill='#888780'>Sobrante</text>
+      </>}
+    </Lamina>
+  )
+  return (
+    <svg viewBox='0 0 300 110' className='w-full' role='img' aria-label='Piezas marcadas'>
+      {[['Espaldar', '#F4C0D1'], ['Brazo', '#F4C0D1'], ['Brazo', '#F4C0D1'], ['Chapera', '#FBEAF0'], ['Chapera', '#FBEAF0'], ['Frente', '#ED93B1'], ...Array.from({ length: a.cant }, () => ['Asiento', '#D3D1C7'])].map(([n, c], i) => (
+        <g key={i}><rect x={8 + (i % 5) * 58} y={10 + Math.floor(i / 5) * 48} width='52' height='38' rx='4' fill={c} stroke='#5F5E5A' /><text x={34 + (i % 5) * 58} y={26 + Math.floor(i / 5) * 48} fontSize='10' textAnchor='middle' fill='#2C2C2A'>{n}</text><text x={34 + (i % 5) * 58} y={40 + Math.floor(i / 5) * 48} fontSize='10' textAnchor='middle' fill='#DC2626'>#pedido</text></g>
+      ))}
+    </svg>
   )
 }
