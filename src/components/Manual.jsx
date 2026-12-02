@@ -7,6 +7,7 @@ import { CHESTER, TAMANOS, CHAPERAS, PENDIENTES, espumado, pasosEspumado, num } 
 export default function Manual() {
   const [t, setT] = useState('2.00')
   const [sec, setSec] = useState('esq')
+  const [vista, setVista] = useState('plano')
   const m = CHESTER[t]
 
   return (
@@ -20,14 +21,21 @@ export default function Manual() {
         </div>
       </div>
       <div className='flex gap-2'>
-        {[['esq', '🪵 Esqueleto'], ['esp', '🧽 Espuma'], ['pasos', '✂️ Paso a paso'], ['pend', '❓ Falta']].map(([k, l]) => (
+        {[['esq', '🪵 Esqueleto'], ['esp', '🧽 Espuma'], ['tela', '✂️ Tela'], ['pend', '❓ Falta']].map(([k, l]) => (
           <button key={k} onClick={() => setSec(k)} className={`flex-1 py-2 rounded-lg text-sm font-semibold ${sec === k ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-white border border-gray-200 text-gray-600'}`}>{l}</button>
         ))}
       </div>
 
-      {sec === 'esq' && <Esqueleto m={m} t={t} />}
-      {sec === 'esp' && <Espumado t={t} />}
-      {sec === 'pasos' && <Pasos t={t} />}
+      {sec !== 'pend' && (
+        <div className='flex rounded-xl bg-gray-100 p-1'>
+          {[['plano', '📐 Plano'], ['pasos', '👣 Paso a paso']].map(([k, l]) => (
+            <button key={k} onClick={() => setVista(k)} className={`flex-1 py-2 rounded-lg text-sm font-semibold ${vista === k ? 'bg-white shadow text-gray-900' : 'text-gray-500'}`}>{l}</button>
+          ))}
+        </div>
+      )}
+      {sec === 'esq' && (vista === 'plano' ? <Esqueleto m={m} t={t} /> : <Pendiente que='el paso a paso del armado del esqueleto' />)}
+      {sec === 'esp' && (vista === 'plano' ? <Espumado t={t} /> : <Pasos t={t} />)}
+      {sec === 'tela' && <Pendiente que={vista === 'plano' ? 'los moldes y el plano de tendido de la tela' : 'el paso a paso del corte y la costura'} />}
       {sec === 'pend' && (
         <div className='card space-y-2'>
           <p className='text-sm text-gray-600'>Esto falta por documentar. Cuando lo tengas, mándale a Claude fotos o medidas.</p>
@@ -134,7 +142,7 @@ function Pasos({ t }) {
   return (
     <div className='space-y-3'>
       <div className='flex items-center justify-between'>
-        <h3 className='font-bold'>🧽 Corte de espuma · Chester {t} m</h3>
+        <h3 className='font-bold'>Corte de espuma · Chester {t} m</h3>
         <span className='text-sm text-gray-500'>{n}/{pasos.length}</span>
       </div>
       <div className='h-2 rounded-full bg-gray-200 overflow-hidden'><div className='h-full bg-green-600 transition-all' style={{ width: `${(n / pasos.length) * 100}%` }} /></div>
@@ -244,5 +252,15 @@ function Dibujo({ paso, t }) {
         <g key={i}><rect x={8 + (i % 5) * 58} y={10 + Math.floor(i / 5) * 48} width='52' height='38' rx='4' fill={c} stroke='#5F5E5A' /><text x={34 + (i % 5) * 58} y={26 + Math.floor(i / 5) * 48} fontSize='10' textAnchor='middle' fill='#2C2C2A'>{n}</text><text x={34 + (i % 5) * 58} y={40 + Math.floor(i / 5) * 48} fontSize='10' textAnchor='middle' fill='#DC2626'>#pedido</text></g>
       ))}
     </svg>
+  )
+}
+
+function Pendiente({ que }) {
+  return (
+    <div className='card text-center py-8 space-y-2'>
+      <div className='text-4xl'>📝</div>
+      <p className='font-semibold'>Falta documentar {que}</p>
+      <p className='text-sm text-gray-500'>Manda fotos, videos o medidas a Claude y queda aquí, dibujado.</p>
+    </div>
   )
 }

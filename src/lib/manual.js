@@ -63,6 +63,8 @@ export const PENDIENTES = [
   { seccion: 'Esqueletería', que: 'Orden de armado paso a paso' },
   { seccion: 'Espumado', que: 'Tamaño de la media luna (alto y cuánto entra)' },
   { seccion: 'Espumado', que: 'Dónde va pegante y dónde guata' },
+  { seccion: 'Tela', que: 'Moldes con medidas, metros por sofá y plano de tendido' },
+  { seccion: 'Tela', que: 'Paso a paso de corte y costura' },
 ]
 
 export const num = n => String(n).replace('.', ',').replace(/,5$/, '½')
