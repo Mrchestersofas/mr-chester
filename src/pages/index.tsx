@@ -443,7 +443,8 @@ export default function Dashboard() {
     const hoy = new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10)
     const mesIni = hoy.slice(0, 8) + '01'
     const dia = new Date(hoy + 'T12:00:00Z').getUTCDay()
-    const [ventas, activos, prog, crm, cots, wa, avisos, provs, hechos, mats, ajuste, nomE, nomP] = await Promise.all([
+    const mesAntIni = new Date(Date.UTC(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10)
+    const [ventas, activos, prog, crm, cots, wa, avisos, provs, hechos, mats, ajuste, nomE, nomP, recaudos] = await Promise.all([
       supabase.from('pedidos').select('precio_venta, grupo, numero').neq('estado', 'cancelado').gte('fecha_pedido', mesIni).lte('fecha_pedido', hoy),
       supabase.from('pedidos').select('id, precio_venta, abono, fecha_entrega, estado').not('estado', 'in', '(entregado,cancelado)'),
       supabase.from('programacion_produccion').select('etapa_actual, pedido:pedidos(estado)'),
@@ -455,8 +456,9 @@ export default function Dashboard() {
       supabase.from('compra_pedidos').select('proveedor_id').eq('fecha', hoy),
       supabase.from('materiales').select('nombre, stock_actual, stock_minimo, unidad'),
       supabase.from('ajustes').select('valor').eq('clave', 'meta_ventas_mes').maybeSingle(),
-      supabase.from('nom_empleados').select('id, salario').eq('activo', true),
-      supabase.from('nom_pagos').select('empleado_id, periodo, total').gte('periodo', mesIni),
+      supabase.from('nom_empleados').select('id, nombre, salario, dia_pago1, dia_pago2').eq('activo', true),
+      supabase.from('nom_pagos').select('empleado_id, periodo, total').gte('periodo', mesAntIni),
+      supabase.from('pedido_pagos').select('fecha, valor, medio_pago').gte('fecha', mesAntIni).lte('fecha', hoy),
     ])
     const act = activos.data || []
     const vMes = (ventas.data || []).reduce((a: number, x: any) => a + Number(x.precio_venta || 0), 0)
@@ -467,11 +469,28 @@ export default function Dashboard() {
     const provHoy = (provs.data || []).filter((x: any) => (x.dias || []).includes(dia))
     const pedidosHoy = new Set((hechos.data || []).map((x: any) => x.proveedor_id))
     const bajos = (mats.data || []).filter((m: any) => Number(m.stock_minimo) > 0 && Number(m.stock_actual) <= Number(m.stock_minimo))
-    // Próximo pago de nómina (días 5 y 20)
     const [y, m, dd] = hoy.split('-').map(Number)
-    const sig = dd <= 5 ? `${hoy.slice(0, 8)}05` : dd <= 20 ? `${hoy.slice(0, 8)}20` : new Date(Date.UTC(y, m, 5)).toISOString().slice(0, 10)
+    // Próximo pago de nómina: cada empleado tiene su día (dia_pago1 → quincena del 5, dia_pago2 → quincena del 20)
     const emps = nomE.data || []
-    const pagadosSig = (nomP.data || []).filter((x: any) => x.periodo === sig).length
+    const iso = (yy: number, mm: number, d2: number) => { const u = new Date(Date.UTC(yy, mm, 1)); const fin = new Date(Date.UTC(u.getUTCFullYear(), u.getUTCMonth() + 1, 0)).getUTCDate(); return `${u.getUTCFullYear()}-${String(u.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d2, fin)).padStart(2, '0')}` }
+    const proximos: any[] = []
+    for (const k of [-1, 0, 1]) for (const q of [5, 20]) for (const e of emps) {
+      const periodo = iso(y, m - 1 + k, q)
+      const dia = q === 5 ? (e.dia_pago1 || 5) : (e.dia_pago2 || 20)
+      const f = iso(Number(periodo.slice(0, 4)), Number(periodo.slice(5, 7)) - 1, dia)
+      const pagado = (nomP.data || []).some((x: any) => x.empleado_id === e.id && x.periodo === periodo)
+      if (!pagado && f >= iso(y, m - 1, dd - 10 > 0 ? dd - 10 : 1)) proximos.push({ f, nombre: e.nombre, valor: Number(e.salario || 0) / 2 })
+    }
+    proximos.sort((a, b) => a.f.localeCompare(b.f))
+    const sigNom = proximos[0] || null
+    // Recaudado en entregas (pagos registrados en Despachos)
+    const rec = recaudos.data || []
+    const lunes = new Date(Date.UTC(y, m - 1, dd - ((new Date(hoy + 'T12:00:00Z').getUTCDay() + 6) % 7))).toISOString().slice(0, 10)
+    const suma = (xs: any[]) => xs.reduce((a: number, x: any) => a + Number(x.valor || 0), 0)
+    const recMes = rec.filter((x: any) => x.fecha >= mesIni)
+    const corteAnt = iso(y, m - 2, dd)
+    const porMedio: Record<string, number> = {}
+    recMes.forEach((x: any) => { porMedio[x.medio_pago || 'otro'] = (porMedio[x.medio_pago || 'otro'] || 0) + Number(x.valor || 0) })
     setD({
       hoy, vMes, compras, meta: Number(ajuste.data?.valor || 0),
       diaMes: dd, diasMes: new Date(Date.UTC(y, m, 0)).getUTCDate(),
@@ -497,7 +516,11 @@ export default function Dashboard() {
       waHoy: new Set((wa.data || []).filter((x: any) => x.direccion === 'entrante').map((x: any) => x.telefono)).size,
       avisadosHoy: new Set((avisos.data || []).map((x: any) => x.pedido_id)).size,
       provHoy, pedidosHoy, bajos,
-      nomina: { fecha: sig, total: emps.reduce((a: number, e: any) => a + Number(e.salario || 0) / 2, 0), pagados: pagadosSig, de: emps.length },
+      nomina: sigNom,
+      recaudo: {
+        hoy: suma(rec.filter((x: any) => x.fecha === hoy)), semana: suma(rec.filter((x: any) => x.fecha >= lunes)),
+        mes: suma(recMes), pagos: recMes.length, antes: suma(rec.filter((x: any) => x.fecha >= mesAntIni && x.fecha < mesIni && x.fecha <= corteAnt)), porMedio,
+      },
     })
   }
   useEffect(() => { load() }, [])
@@ -515,7 +538,9 @@ export default function Dashboard() {
   const vaBien = d.vMes >= ritmoEsperado
   const valorCot = d.cotAbiertas.reduce((a: number, x: any) => a + Number(x.total || 0), 0)
   const faltaPedir = d.provHoy.filter((p: any) => !d.pedidosHoy.has(p.id))
-  const diasNom = Math.round((new Date(d.nomina.fecha + 'T12:00:00Z').getTime() - new Date(d.hoy + 'T12:00:00Z').getTime()) / 864e5)
+  const diasNom = d.nomina ? Math.round((new Date(d.nomina.f + 'T12:00:00Z').getTime() - new Date(d.hoy + 'T12:00:00Z').getTime()) / 864e5) : 0
+  const MEDIO: Record<string, string> = { transferencia: '🏦 Transferencia', tarjeta_credito: '💳 Tarjeta', efectivo: '💵 Efectivo', nequi: '📱 Nequi', llave: '🔑 Llave', otro: 'Otro' }
+  const difRec = d.recaudo.antes ? Math.round((d.recaudo.mes - d.recaudo.antes) / d.recaudo.antes * 100) : null
 
   return (
     <div className='p-4 md:p-6 max-w-6xl mx-auto'>
@@ -568,6 +593,31 @@ export default function Dashboard() {
             ) : <p className='text-xs text-gray-500 mt-2'>Pon la meta del mes para ver cuánto llevas y la proyección al cierre.</p>}
           </div>
 
+          {/* Recaudado en entregas */}
+          <Link href='/despachos' className='card block mb-4 hover:border-purple-300 transition-colors'>
+            <div className='flex items-center justify-between mb-2'>
+              <span className='text-xs font-semibold text-gray-500 uppercase tracking-wide'>🚚 Recaudado en entregas</span>
+              <span className='text-gray-300 text-sm'>›</span>
+            </div>
+            <div className='flex items-end justify-between gap-3'>
+              <div>
+                <div className='text-3xl font-semibold tabular-nums'>{millones(d.recaudo.mes)}</div>
+                <div className='text-xs text-gray-500'>en {format(new Date(), 'MMMM', { locale: es })} · {d.recaudo.pagos} pago{d.recaudo.pagos === 1 ? '' : 's'}{difRec !== null ? <> · <span className={difRec >= 0 ? 'text-green-700' : 'text-amber-600'}>{difRec >= 0 ? '▲' : '▼'} {Math.abs(difRec)}% vs mismos días del mes pasado</span></> : ''}</div>
+              </div>
+            </div>
+            <div className='grid grid-cols-2 gap-2 mt-3'>
+              <Dato n={millones(d.recaudo.hoy)} t='hoy' color={d.recaudo.hoy ? 'text-green-700' : ''} />
+              <Dato n={millones(d.recaudo.semana)} t='esta semana' />
+            </div>
+            {Object.keys(d.recaudo.porMedio).length > 0 && (
+              <div className='flex flex-wrap gap-1.5 mt-3'>
+                {Object.entries(d.recaudo.porMedio).sort((a: any, b: any) => b[1] - a[1]).map(([k, v]: any) => (
+                  <span key={k} className='text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-700'>{MEDIO[k] || k} {millones(v)}</span>
+                ))}
+              </div>
+            )}
+          </Link>
+
           {/* Producción de hoy */}
           <MetaDelDia />
         </div>
@@ -613,10 +663,12 @@ export default function Dashboard() {
           </Tarjeta>
 
           <Tarjeta titulo='Nómina' icono='👥' href='/nomina'>
-            <div className='grid grid-cols-2 gap-2'>
-              <Dato n={millones(d.nomina.total)} t={`${diasNom <= 0 ? 'hoy' : diasNom === 1 ? 'mañana' : `en ${diasNom} días`} (${Number(d.nomina.fecha.slice(8))}/${Number(d.nomina.fecha.slice(5, 7))})`} />
-              <Dato n={`${d.nomina.pagados}/${d.nomina.de}`} t='pagados' color={d.nomina.pagados >= d.nomina.de && d.nomina.de ? 'text-green-700' : ''} />
-            </div>
+            {d.nomina ? (
+              <div className='grid grid-cols-2 gap-2'>
+                <Dato n={millones(d.nomina.valor)} t={`${d.nomina.nombre}`} />
+                <Dato n={diasNom < 0 ? 'Vencido' : diasNom === 0 ? 'Hoy' : diasNom === 1 ? 'Mañana' : `${diasNom} días`} t={`próximo pago (${Number(d.nomina.f.slice(8))}/${Number(d.nomina.f.slice(5, 7))})`} color={diasNom <= 0 ? 'text-red-600' : ''} />
+              </div>
+            ) : <p className='text-sm text-green-700'>✓ Nómina al día</p>}
           </Tarjeta>
 
           <div className='col-span-2'>
