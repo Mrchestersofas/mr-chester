@@ -564,7 +564,7 @@ export default function Dashboard() {
           <span className='text-gray-300 text-sm'>›</span>
         </div>
         <div className='text-xs text-gray-500 uppercase tracking-wide'>Recaudado hoy</div>
-        <div className={`text-4xl font-bold tabular-nums mt-1 ${d.recaudo.hoy ? 'text-green-700' : ''}`}>{pesos(d.recaudo.hoy)}</div>
+        <div className={`text-4xl font-bold tabular-nums mt-1 ${d.recaudo.hoy ? 'text-green-700' : ''}`}>{'$' + Math.round(Number(d.recaudo.hoy || 0)).toLocaleString('es-CO')}</div>
         <div className='text-xs text-gray-500 mt-1'>{d.recaudo.pagos ? `${d.recaudo.pagos} pago${d.recaudo.pagos === 1 ? '' : 's'} registrado${d.recaudo.pagos === 1 ? '' : 's'} hoy` : 'Todavía no se ha registrado ningún pago hoy'}</div>
         {Object.keys(d.recaudo.porMedio).length > 0 && (
           <div className='flex flex-wrap gap-1.5 mt-3'>
