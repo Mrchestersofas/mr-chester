@@ -92,23 +92,27 @@ export default function Finanzas() {
 
 /* ---------------- Calendario de pagos ---------------- */
 
-function Calendario({ d, recargar }) {
-  const hoy = hoyISO()
-  const [filtro, setFiltro] = useState('empresa')
-  const [dias, setDias] = useState(31)
-  const [pagando, setPagando] = useState(null)
-  const desde = sumar(hoy, -45), hasta = sumar(hoy, dias)
-
-  // Empresa: pagos fijos + nómina por empleado + compras de materia prima. Personal: pagos fijos personales.
+// Empresa: pagos fijos + nómina por empleado + compras de materia prima. Personal: pagos fijos personales.
+function itemsEntre(d, filtro, desde, hasta) {
   const lista = []
   if (filtro !== 'personal') lista.push(...agenda(d, desde, hasta))
   if (filtro !== 'empresa') d.pagos.filter(p => p.activo && p.ambito === 'personal').forEach(p => {
     ocurrencias(p, desde, hasta).forEach(per => {
       const mv = d.movs.find(m => m.pago_id === p.id && m.periodo === per)
-      lista.push({ key: 'p' + p.id + per, fecha: per, tipo: 'pago', concepto: p.concepto, detalle: ['Personal', p.medio, p.estimado ? 'aprox.' : ''].filter(Boolean).join(' · '), valor: Number(p.valor) || 0, hecho: !!mv, hechoTexto: mv ? `pagado ${pesos(mv.valor)}` : '', p, per, mv })
+      lista.push({ key: 'p' + p.id + per, fecha: per, tipo: 'pago', personal: true, concepto: p.concepto, detalle: ['Personal', p.medio, p.estimado ? 'aprox.' : ''].filter(Boolean).join(' · '), valor: Number(p.valor) || 0, hecho: !!mv, hechoTexto: mv ? `pagado ${pesos(mv.valor)}` : '', p, per, mv })
     })
   })
-  lista.sort((a, b) => a.fecha.localeCompare(b.fecha))
+  return lista.sort((a, b) => a.fecha.localeCompare(b.fecha))
+}
+
+function Calendario({ d, recargar }) {
+  const hoy = hoyISO()
+  const [filtro, setFiltro] = useState('empresa')
+  const [vista, setVista] = useState('mes')
+  const [dias, setDias] = useState(31)
+  const [pagando, setPagando] = useState(null)
+  const desde = sumar(hoy, -45), hasta = sumar(hoy, dias)
+  const lista = itemsEntre(d, filtro, desde, hasta)
   const vencidos = lista.filter(x => x.fecha < hoy && !x.hecho && x.tipo !== 'compra' && (x.tipo !== 'nomina' || x.fecha >= sumar(hoy, -20)))
   const proximos = lista.filter(x => x.fecha >= hoy)
   const porDia = {}
@@ -122,11 +126,17 @@ function Calendario({ d, recargar }) {
 
   return (
     <div className='space-y-3'>
-      <div className='flex gap-2 text-sm flex-wrap'>
+      <div className='flex gap-2 text-sm flex-wrap items-center'>
         {[['empresa', 'Empresa'], ['personal', 'Personal'], ['todos', 'Todo']].map(([k, l]) => (
           <button key={k} className={`px-3 py-1 rounded-full border ${filtro === k ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 bg-white'}`} onClick={() => setFiltro(k)}>{l}</button>
         ))}
+        <div className='ml-auto flex rounded-full border border-gray-300 overflow-hidden'>
+          {[['mes', '📅 Mes'], ['lista', '☰ Lista']].map(([k, l]) => (
+            <button key={k} className={`px-3 py-1 ${vista === k ? 'bg-gray-900 text-white' : 'bg-white'}`} onClick={() => setVista(k)}>{l}</button>
+          ))}
+        </div>
       </div>
+      {vista === 'mes' && <Mes d={d} filtro={filtro} onPagar={setPagando} />}
       <div className='grid grid-cols-3 gap-2'>
         <Caja t='Hoy' v={pesos(suma(deHoy))} />
         <Caja t='Próximos 7 días' v={pesos(suma(semana))} />
@@ -138,6 +148,7 @@ function Calendario({ d, recargar }) {
       </div>
       <p className='text-xs text-gray-500 text-center'>🏠 Fijos · 👷 Nómina · 🛒 Compras de materia prima. A Mónica le llega además por correo cada día a las 9 a. m. (los lunes, con toda la semana).</p>
 
+      {vista === 'lista' && <>
       {vencidos.length > 0 && (
         <div className='card border-red-300'>
           <div className='font-semibold text-red-700 mb-1'>Vencidos sin registrar</div>
@@ -157,6 +168,7 @@ function Calendario({ d, recargar }) {
       })}
       {Object.keys(porDia).length === 0 && <div className='card text-center text-gray-500 py-6'>No hay pagos en este periodo.</div>}
       <button className='btn w-full' onClick={() => setDias(dias === 31 ? 92 : 31)}>{dias === 31 ? 'Ver 3 meses' : 'Ver solo 1 mes'}</button>
+      </>}
 
       {filtro !== 'personal' && !nominaPorEmpleado(d.emps) && <p className='text-xs text-amber-700'>La nómina sale en un solo pago: asígnale a cada empleado su día en Nómina → Empleados.</p>}
       {pendientesDato.length > 0 && (
@@ -168,6 +180,69 @@ function Calendario({ d, recargar }) {
         </div>
       )}
       {pagando && <ModalPagar x={pagando} cuentas={d.cuentas} cerrar={() => setPagando(null)} listo={() => { setPagando(null); recargar() }} />}
+    </div>
+  )
+}
+
+/* Vista de mes: cuadrícula con el total de cada día (más oscuro = más plata). Al tocar un día se ve el detalle. */
+function Mes({ d, filtro, onPagar }) {
+  const hoy = hoyISO()
+  const [ym, setYm] = useState(hoy.slice(0, 7))
+  const [sel, setSel] = useState(hoy)
+  const [y, m] = ym.split('-').map(Number)
+  const ini = `${ym}-01`, fin = fecha(y, m - 1, 31)
+  const items = itemsEntre(d, filtro, ini, fin)
+  const porDia = {}
+  items.forEach(x => { (porDia[x.fecha] = porDia[x.fecha] || []).push(x) })
+  const tot = f => (porDia[f] || []).reduce((s, x) => s + x.valor, 0)
+  const max = Math.max(1, ...Object.keys(porDia).map(tot))
+  const totalMes = items.reduce((s, x) => s + x.valor, 0)
+  const pendMes = items.filter(x => !x.hecho).reduce((s, x) => s + x.valor, 0)
+  const offset = (new Date(ini + 'T12:00:00Z').getUTCDay() + 6) % 7 // lunes primero
+  const nDias = Number(fin.slice(8))
+  const celdas = [...Array(offset).fill(null), ...Array.from({ length: nDias }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)]
+  const mover = k => { const t = fecha(y, m - 1 + k, 1).slice(0, 7); setYm(t); setSel(t === hoy.slice(0, 7) ? hoy : `${t}-01`) }
+  const corto = v => v >= 1e6 ? (v / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 }) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : ''
+  const NOMBRE = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+  const delDia = porDia[sel] || []
+  const iconos = xs => [...new Set(xs.map(x => x.personal ? '👪' : ICONO[x.tipo]))].join('')
+
+  return (
+    <div className='space-y-3'>
+      <div className='card !p-3'>
+        <div className='flex items-center justify-between mb-2'>
+          <button onClick={() => mover(-1)} className='w-9 h-9 rounded-full border bg-white' aria-label='Mes anterior'>‹</button>
+          <div className='text-center'>
+            <div className='font-semibold'>{NOMBRE[m - 1]} {y}</div>
+            <div className='text-xs text-gray-500'>Total {pesos(totalMes)}{pendMes !== totalMes ? ` · falta ${pesos(pendMes)}` : ''}</div>
+          </div>
+          <button onClick={() => mover(1)} className='w-9 h-9 rounded-full border bg-white' aria-label='Mes siguiente'>›</button>
+        </div>
+        <div className='grid grid-cols-7 gap-1 text-center'>
+          {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x, i) => <div key={i} className='text-[11px] text-gray-400 font-semibold'>{x}</div>)}
+          {celdas.map((f, i) => {
+            if (!f) return <div key={'v' + i} />
+            const t = tot(f), xs = porDia[f] || [], hecho = xs.length && xs.every(x => x.hecho)
+            const a = t ? 0.12 + 0.78 * (t / max) : 0
+            const oscuro = a > 0.5 && !hecho
+            return (
+              <button key={f} onClick={() => setSel(f)}
+                className={`rounded-lg h-14 flex flex-col items-center justify-start pt-1 border ${sel === f ? 'border-gray-900 border-2' : f === hoy ? 'border-amber-500' : 'border-transparent'}`}
+                style={{ background: hecho ? '#ecfdf5' : t ? `rgba(201,168,76,${a})` : '#f7f5f0', color: oscuro ? '#fff' : '#1a1a1a' }}>
+                <span className='text-[11px] font-semibold leading-none'>{Number(f.slice(8))}</span>
+                {t > 0 && <span className='text-[10px] font-bold leading-tight mt-1'>{hecho ? '✓' : corto(t)}</span>}
+                {t > 0 && <span className='text-[9px] leading-none'>{iconos(xs)}</span>}
+              </button>
+            )
+          })}
+        </div>
+        <p className='text-[11px] text-gray-500 mt-2 text-center'>Más dorado = día más pesado · verde = todo pagado</p>
+      </div>
+
+      <div className='card'>
+        <div className='flex justify-between font-semibold mb-1 capitalize'><span>{sel === hoy ? 'Hoy · ' : ''}{f(sel)}</span><span>{delDia.length ? pesos(delDia.filter(x => !x.hecho).reduce((s, x) => s + x.valor, 0)) || '✓' : ''}</span></div>
+        {delDia.length ? delDia.map(x => <FilaPago key={x.key} x={x} onPagar={() => onPagar(x)} />) : <p className='text-sm text-gray-400 py-3 text-center'>Este día no hay pagos.</p>}
+      </div>
     </div>
   )
 }
