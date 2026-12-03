@@ -490,7 +490,8 @@ export default function Dashboard() {
     const recMes = rec.filter((x: any) => x.fecha >= mesIni)
     const corteAnt = iso(y, m - 2, dd)
     const porMedio: Record<string, number> = {}
-    recMes.forEach((x: any) => { porMedio[x.medio_pago || 'otro'] = (porMedio[x.medio_pago || 'otro'] || 0) + Number(x.valor || 0) })
+    const recHoy = rec.filter((x: any) => x.fecha === hoy)
+    recHoy.forEach((x: any) => { porMedio[x.medio_pago || 'otro'] = (porMedio[x.medio_pago || 'otro'] || 0) + Number(x.valor || 0) })
     setD({
       hoy, vMes, compras, meta: Number(ajuste.data?.valor || 0),
       diaMes: dd, diasMes: new Date(Date.UTC(y, m, 0)).getUTCDate(),
@@ -519,7 +520,7 @@ export default function Dashboard() {
       nomina: sigNom,
       recaudo: {
         hoy: suma(rec.filter((x: any) => x.fecha === hoy)), semana: suma(rec.filter((x: any) => x.fecha >= lunes)),
-        mes: suma(recMes), pagos: recMes.length, antes: suma(rec.filter((x: any) => x.fecha >= mesAntIni && x.fecha < mesIni && x.fecha <= corteAnt)), porMedio,
+        mes: suma(recMes), pagos: recHoy.length, antes: suma(rec.filter((x: any) => x.fecha >= mesAntIni && x.fecha < mesIni && x.fecha <= corteAnt)), porMedio,
       },
     })
   }
@@ -562,16 +563,9 @@ export default function Dashboard() {
           <span className='text-xs font-semibold text-gray-500 uppercase tracking-wide'>🚚 Recaudado en entregas</span>
           <span className='text-gray-300 text-sm'>›</span>
         </div>
-        <div className='flex items-end justify-between gap-3'>
-          <div>
-            <div className='text-3xl font-semibold tabular-nums'>{millones(d.recaudo.mes)}</div>
-            <div className='text-xs text-gray-500'>en {format(new Date(), 'MMMM', { locale: es })} · {d.recaudo.pagos} pago{d.recaudo.pagos === 1 ? '' : 's'}{difRec !== null ? <> · <span className={difRec >= 0 ? 'text-green-700' : 'text-amber-600'}>{difRec >= 0 ? '▲' : '▼'} {Math.abs(difRec)}% vs mismos días del mes pasado</span></> : ''}</div>
-          </div>
-        </div>
-        <div className='grid grid-cols-2 gap-2 mt-3'>
-          <Dato n={millones(d.recaudo.hoy)} t='hoy' color={d.recaudo.hoy ? 'text-green-700' : ''} />
-          <Dato n={millones(d.recaudo.semana)} t='esta semana' />
-        </div>
+        <div className='text-xs text-gray-500 uppercase tracking-wide'>Recaudado hoy</div>
+        <div className={`text-4xl font-bold tabular-nums mt-1 ${d.recaudo.hoy ? 'text-green-700' : ''}`}>{pesos(d.recaudo.hoy)}</div>
+        <div className='text-xs text-gray-500 mt-1'>{d.recaudo.pagos ? `${d.recaudo.pagos} pago${d.recaudo.pagos === 1 ? '' : 's'} registrado${d.recaudo.pagos === 1 ? '' : 's'} hoy` : 'Todavía no se ha registrado ningún pago hoy'}</div>
         {Object.keys(d.recaudo.porMedio).length > 0 && (
           <div className='flex flex-wrap gap-1.5 mt-3'>
             {Object.entries(d.recaudo.porMedio).sort((a: any, b: any) => b[1] - a[1]).map(([k, v]: any) => (
@@ -579,6 +573,10 @@ export default function Dashboard() {
             ))}
           </div>
         )}
+        <div className='grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-gray-100'>
+          <Dato n={millones(d.recaudo.semana)} t='esta semana' />
+          <Dato n={millones(d.recaudo.mes)} t={`en ${format(new Date(), 'MMMM', { locale: es })}${difRec !== null ? ` · ${difRec >= 0 ? '▲' : '▼'} ${Math.abs(difRec)}%` : ''}`} />
+        </div>
       </Link>
       <NutsEnVivo />
       <GunterEnVivo />
