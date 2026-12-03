@@ -556,6 +556,30 @@ export default function Dashboard() {
 
       <AvisosCelular />
       <VentasEnVivo />
+      {/* Recaudado en entregas */}
+      <Link href='/despachos' className='card block mb-4 hover:border-purple-300 transition-colors border-green-200'>
+        <div className='flex items-center justify-between mb-2'>
+          <span className='text-xs font-semibold text-gray-500 uppercase tracking-wide'>🚚 Recaudado en entregas</span>
+          <span className='text-gray-300 text-sm'>›</span>
+        </div>
+        <div className='flex items-end justify-between gap-3'>
+          <div>
+            <div className='text-3xl font-semibold tabular-nums'>{millones(d.recaudo.mes)}</div>
+            <div className='text-xs text-gray-500'>en {format(new Date(), 'MMMM', { locale: es })} · {d.recaudo.pagos} pago{d.recaudo.pagos === 1 ? '' : 's'}{difRec !== null ? <> · <span className={difRec >= 0 ? 'text-green-700' : 'text-amber-600'}>{difRec >= 0 ? '▲' : '▼'} {Math.abs(difRec)}% vs mismos días del mes pasado</span></> : ''}</div>
+          </div>
+        </div>
+        <div className='grid grid-cols-2 gap-2 mt-3'>
+          <Dato n={millones(d.recaudo.hoy)} t='hoy' color={d.recaudo.hoy ? 'text-green-700' : ''} />
+          <Dato n={millones(d.recaudo.semana)} t='esta semana' />
+        </div>
+        {Object.keys(d.recaudo.porMedio).length > 0 && (
+          <div className='flex flex-wrap gap-1.5 mt-3'>
+            {Object.entries(d.recaudo.porMedio).sort((a: any, b: any) => b[1] - a[1]).map(([k, v]: any) => (
+              <span key={k} className='text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-700'>{MEDIO[k] || k} {millones(v)}</span>
+            ))}
+          </div>
+        )}
+      </Link>
       <NutsEnVivo />
       <GunterEnVivo />
       <LeadsEnVivo />
@@ -592,31 +616,6 @@ export default function Dashboard() {
               </>
             ) : <p className='text-xs text-gray-500 mt-2'>Pon la meta del mes para ver cuánto llevas y la proyección al cierre.</p>}
           </div>
-
-          {/* Recaudado en entregas */}
-          <Link href='/despachos' className='card block mb-4 hover:border-purple-300 transition-colors'>
-            <div className='flex items-center justify-between mb-2'>
-              <span className='text-xs font-semibold text-gray-500 uppercase tracking-wide'>🚚 Recaudado en entregas</span>
-              <span className='text-gray-300 text-sm'>›</span>
-            </div>
-            <div className='flex items-end justify-between gap-3'>
-              <div>
-                <div className='text-3xl font-semibold tabular-nums'>{millones(d.recaudo.mes)}</div>
-                <div className='text-xs text-gray-500'>en {format(new Date(), 'MMMM', { locale: es })} · {d.recaudo.pagos} pago{d.recaudo.pagos === 1 ? '' : 's'}{difRec !== null ? <> · <span className={difRec >= 0 ? 'text-green-700' : 'text-amber-600'}>{difRec >= 0 ? '▲' : '▼'} {Math.abs(difRec)}% vs mismos días del mes pasado</span></> : ''}</div>
-              </div>
-            </div>
-            <div className='grid grid-cols-2 gap-2 mt-3'>
-              <Dato n={millones(d.recaudo.hoy)} t='hoy' color={d.recaudo.hoy ? 'text-green-700' : ''} />
-              <Dato n={millones(d.recaudo.semana)} t='esta semana' />
-            </div>
-            {Object.keys(d.recaudo.porMedio).length > 0 && (
-              <div className='flex flex-wrap gap-1.5 mt-3'>
-                {Object.entries(d.recaudo.porMedio).sort((a: any, b: any) => b[1] - a[1]).map(([k, v]: any) => (
-                  <span key={k} className='text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-700'>{MEDIO[k] || k} {millones(v)}</span>
-                ))}
-              </div>
-            )}
-          </Link>
 
           {/* Producción de hoy */}
           <MetaDelDia />
