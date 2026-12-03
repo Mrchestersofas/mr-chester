@@ -107,7 +107,7 @@ function itemsEntre(d, filtro, desde, hasta) {
 
 function Calendario({ d, recargar }) {
   const hoy = hoyISO()
-  const [filtro, setFiltro] = useState('empresa')
+  const [filtro, setFiltro] = useState('todos')
   const [vista, setVista] = useState('mes')
   const [dias, setDias] = useState(31)
   const [pagando, setPagando] = useState(null)
@@ -127,7 +127,7 @@ function Calendario({ d, recargar }) {
   return (
     <div className='space-y-3'>
       <div className='flex gap-2 text-sm flex-wrap items-center'>
-        {[['empresa', 'Empresa'], ['personal', 'Personal'], ['todos', 'Todo']].map(([k, l]) => (
+        {[['todos', 'Todo'], ['empresa', 'Empresa'], ['personal', 'Personal']].map(([k, l]) => (
           <button key={k} className={`px-3 py-1 rounded-full border ${filtro === k ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 bg-white'}`} onClick={() => setFiltro(k)}>{l}</button>
         ))}
         <div className='ml-auto flex rounded-full border border-gray-300 overflow-hidden'>
