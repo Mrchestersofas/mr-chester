@@ -64,7 +64,7 @@ export default function Nomina() {
   return (
     <div className='p-4 max-w-2xl mx-auto'>
       <h1 className='text-xl font-medium'>Nómina</h1>
-      <p className='text-sm text-gray-500 mb-4'>Pagos los días 5 y 20 (media quincena del salario). Al pagar queda registrado en Finanzas y puedes enviar el comprobante.</p>
+      <p className='text-sm text-gray-500 mb-4'>Media quincena del salario. Cada empleado tiene su día de pago (uno por día, alrededor del 5 y del 20). Al pagar queda registrado en Finanzas y puedes enviar el comprobante.</p>
       <div className='flex gap-2 mb-4'>
         {[['quincena', '💵 Quincena'], ['empleados', '👥 Empleados'], ['historial', '📒 Historial']].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg ${tab === k ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>{l}</button>
@@ -80,7 +80,8 @@ export default function Nomina() {
 /* ---------- Quincena ---------- */
 
 function Quincena({ emps, pagos, periodo, setPeriodo, lista, pagoFin, recargar, hoy }) {
-  const activos = emps.filter(e => e.activo)
+  const diaDe = e => Number(periodo.slice(8)) <= 15 ? e.dia_pago1 : e.dia_pago2
+  const activos = emps.filter(e => e.activo).sort((a, b) => (diaDe(a) || 99) - (diaDe(b) || 99))
   const delPeriodo = pagos.filter(p => p.periodo === periodo)
   const pagadoDe = id => delPeriodo.find(p => p.empleado_id === id)
   const total = activos.reduce((a, e) => a + Number(e.salario || 0) / 2, 0)
@@ -123,7 +124,7 @@ function Quincena({ emps, pagos, periodo, setPeriodo, lista, pagoFin, recargar, 
           <div key={e.id} className='card flex items-center justify-between gap-3 py-3'>
             <div className='min-w-0'>
               <p className='font-semibold truncate'>{e.nombre}</p>
-              <p className='text-xs text-gray-500'>{e.cargo || '—'} · quincena {pesos(Number(e.salario) / 2)}</p>
+              <p className='text-xs text-gray-500'>{diaDe(e) ? `📅 Día ${diaDe(e)} · ` : ''}{e.cargo || '—'} · quincena {pesos(Number(e.salario) / 2)}</p>
               {pg && <p className='text-xs text-green-700 mt-0.5'>{pg.soporte ? '📎 ' : ''}✓ Pagado {pesos(pg.total)} el {fCorta(pg.fecha_pago)}{Number(pg.extras) || Number(pg.descuentos) ? ` (base ${pesos(pg.base)}${Number(pg.extras) ? ` + ${pesos(pg.extras)}` : ''}${Number(pg.descuentos) ? ` − ${pesos(pg.descuentos)}` : ''})` : ''}</p>}
             </div>
             {pg ? <button className='btn text-sm flex-none' onClick={() => setComprobante({ e, pg })}>🧾 Comprobante</button>
@@ -361,8 +362,9 @@ function Empleados({ emps, pagoFin, recargar }) {
   const [editando, setEditando] = useState(null)
   const total = emps.filter(e => e.activo).reduce((a, e) => a + Number(e.salario || 0), 0)
   async function guardar(x) {
-    const datos = { nombre: x.nombre.trim(), cargo: x.cargo || null, cedula: x.cedula || null, salario: Number(String(x.salario).replace(/\D/g, '')) || 0, telefono: String(x.telefono || '').replace(/\D/g, '') || null, email: x.email || null, medio_pago: x.medio_pago || 'transferencia', activo: !!x.activo }
+    const datos = { nombre: x.nombre.trim(), cargo: x.cargo || null, cedula: x.cedula || null, salario: Number(String(x.salario).replace(/\D/g, '')) || 0, telefono: String(x.telefono || '').replace(/\D/g, '') || null, email: x.email || null, medio_pago: x.medio_pago || 'transferencia', activo: !!x.activo, dia_pago1: Number(x.dia_pago1) || null, dia_pago2: Number(x.dia_pago2) || null }
     if (!datos.nombre) { alert('Escribe el nombre.'); return }
+    if ((datos.dia_pago1 && (datos.dia_pago1 < 1 || datos.dia_pago1 > 15)) || (datos.dia_pago2 && (datos.dia_pago2 < 16 || datos.dia_pago2 > 31))) { alert('El primer día de pago va del 1 al 15 y el segundo del 16 al 31.'); return }
     if (x.id) await supabase.from('nom_empleados').update(datos).eq('id', x.id)
     else await supabase.from('nom_empleados').insert(datos)
     // Mantener Finanzas al día: quincena = la mitad del total de salarios activos
@@ -379,7 +381,7 @@ function Empleados({ emps, pagoFin, recargar }) {
         <button key={e.id} type='button' onClick={() => setEditando({ ...e })} className={`card w-full text-left flex justify-between gap-2 py-3 ${e.activo ? '' : 'opacity-50'}`}>
           <div className='min-w-0'>
             <p className='font-semibold truncate'>{e.nombre}{!e.activo ? ' (inactivo)' : ''}</p>
-            <p className='text-xs text-gray-500'>{e.cargo || '—'}{e.telefono ? ` · ${e.telefono}` : ' · ⚠ sin WhatsApp'}</p>
+            <p className='text-xs text-gray-500'>{e.cargo || '—'}{e.dia_pago1 ? ` · 📅 días ${e.dia_pago1} y ${e.dia_pago2 || e.dia_pago1 + 15}` : ' · ⚠ sin día de pago'}{e.telefono ? '' : ' · ⚠ sin WhatsApp'}</p>
           </div>
           <span className='font-semibold whitespace-nowrap'>{pesos(e.salario)}</span>
         </button>
@@ -394,6 +396,10 @@ function Empleados({ emps, pagoFin, recargar }) {
               <div key={k}><label htmlFor={`em-${k}`} className='text-xs text-gray-500 mb-1 block'>{l}</label>
                 <input id={`em-${k}`} inputMode={['salario', 'telefono', 'cedula'].includes(k) ? 'numeric' : undefined} value={editando[k] ?? ''} onChange={ev => setEditando(x => ({ ...x, [k]: ev.target.value }))} /></div>
             ))}
+            <div className='grid grid-cols-2 gap-2'>
+              <div><label htmlFor='em-d1' className='text-xs text-gray-500 mb-1 block'>Día de pago (1–15)</label><input id='em-d1' inputMode='numeric' value={editando.dia_pago1 ?? ''} onChange={ev => setEditando(x => ({ ...x, dia_pago1: ev.target.value.replace(/\D/g, '') }))} placeholder='Ej: 3' /></div>
+              <div><label htmlFor='em-d2' className='text-xs text-gray-500 mb-1 block'>Segundo día (16–31)</label><input id='em-d2' inputMode='numeric' value={editando.dia_pago2 ?? ''} onChange={ev => setEditando(x => ({ ...x, dia_pago2: ev.target.value.replace(/\D/g, '') }))} placeholder='Ej: 18' /></div>
+            </div>
             <div><label htmlFor='em-medio' className='text-xs text-gray-500 mb-1 block'>Medio de pago</label><select id='em-medio' value={editando.medio_pago} onChange={ev => setEditando(x => ({ ...x, medio_pago: ev.target.value }))}>{MEDIOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
             <label className='flex items-center gap-2 text-sm'><input type='checkbox' style={{ width: 'auto' }} checked={!!editando.activo} onChange={ev => setEditando(x => ({ ...x, activo: ev.target.checked }))} /> Activo (sale en la nómina)</label>
             <div className='flex gap-2'><button className='btn flex-1' onClick={() => setEditando(null)}>Cancelar</button><button className='btn btn-primary flex-1 justify-center' onClick={() => guardar(editando)}>Guardar</button></div>

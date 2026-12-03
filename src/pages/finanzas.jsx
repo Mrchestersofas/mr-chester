@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import { agenda, textoWhatsApp, ICONO, nominaPorEmpleado } from '@/lib/agendaPagos'
 
 /* Finanzas: calendario de pagos (empresa y personales), flujo de caja proyectado,
    pagos programados y cuentas. Solo usuarios con sesión (las tablas fin_* exigen login). */
@@ -54,16 +55,19 @@ export default function Finanzas() {
 
   async function cargar() {
     const hoy = hoyISO()
-    const [c, p, m, ped, prov] = await Promise.all([
+    const [c, p, m, ped, prov, emp, np, cp] = await Promise.all([
       supabase.from('fin_cuentas').select('*').eq('activo', true).order('nombre'),
       supabase.from('fin_pagos').select('*').order('ambito').order('concepto'),
       supabase.from('fin_movimientos').select('*').gte('fecha', sumar(hoy, -120)).order('fecha', { ascending: false }),
       supabase.from('pedidos').select('numero, fecha_entrega, precio_venta, abono, estado, cliente:clientes(nombre)').not('estado', 'in', '(entregado,cancelado)'),
-      supabase.from('compra_proveedores').select('nombre, dias, costo_fijo, activo, insumos:compra_insumos(precio, cantidad, activo)').eq('activo', true),
+      supabase.from('compra_proveedores').select('id, nombre, dias, costo_fijo, activo, insumos:compra_insumos(precio, cantidad, activo)').eq('activo', true),
+      supabase.from('nom_empleados').select('id, nombre, cargo, salario, activo, dia_pago1, dia_pago2').eq('activo', true),
+      supabase.from('nom_pagos').select('empleado_id, periodo, total').gte('periodo', sumar(hoy, -60)),
+      supabase.from('compra_pedidos').select('proveedor_id, fecha, total').gte('fecha', sumar(hoy, -50)),
     ])
     const err = [c, p, m].find(x => x.error)?.error
     if (err) { setError(err.message); return }
-    setD({ cuentas: c.data || [], pagos: p.data || [], movs: m.data || [], pedidos: ped.data || [], provs: prov.data || [] })
+    setD({ cuentas: c.data || [], pagos: p.data || [], movs: m.data || [], pedidos: ped.data || [], provs: prov.data || [], emps: emp.data || [], nomPagos: np.data || [], compras: cp.data || [] })
   }
   useEffect(() => { cargar() }, [])
 
@@ -90,60 +94,71 @@ export default function Finanzas() {
 
 function Calendario({ d, recargar }) {
   const hoy = hoyISO()
-  const [filtro, setFiltro] = useState('todos')
+  const [filtro, setFiltro] = useState('empresa')
   const [dias, setDias] = useState(31)
   const [pagando, setPagando] = useState(null)
-  const pagado = (p, per) => d.movs.find(m => m.pago_id === p.id && m.periodo === per)
+  const desde = sumar(hoy, -45), hasta = sumar(hoy, dias)
+
+  // Empresa: pagos fijos + nómina por empleado + compras de materia prima. Personal: pagos fijos personales.
   const lista = []
-  d.pagos.filter(p => p.activo && (filtro === 'todos' || p.ambito === filtro)).forEach(p => {
-    ocurrencias(p, sumar(hoy, -45), sumar(hoy, dias)).forEach(per => {
-      const mv = pagado(p, per)
-      if (per < hoy && mv) return // pagos viejos ya hechos no se muestran
-      lista.push({ p, per, mv })
+  if (filtro !== 'personal') lista.push(...agenda(d, desde, hasta))
+  if (filtro !== 'empresa') d.pagos.filter(p => p.activo && p.ambito === 'personal').forEach(p => {
+    ocurrencias(p, desde, hasta).forEach(per => {
+      const mv = d.movs.find(m => m.pago_id === p.id && m.periodo === per)
+      lista.push({ key: 'p' + p.id + per, fecha: per, tipo: 'pago', concepto: p.concepto, detalle: ['Personal', p.medio, p.estimado ? 'aprox.' : ''].filter(Boolean).join(' · '), valor: Number(p.valor) || 0, hecho: !!mv, hechoTexto: mv ? `pagado ${pesos(mv.valor)}` : '', p, per, mv })
     })
   })
-  lista.sort((a, b) => a.per.localeCompare(b.per) || a.p.concepto.localeCompare(b.p.concepto))
-  const vencidos = lista.filter(x => x.per < hoy && !x.mv)
-  const proximos = lista.filter(x => x.per >= hoy)
+  lista.sort((a, b) => a.fecha.localeCompare(b.fecha))
+  const vencidos = lista.filter(x => x.fecha < hoy && !x.hecho && x.tipo !== 'compra' && (x.tipo !== 'nomina' || x.fecha >= sumar(hoy, -20)))
+  const proximos = lista.filter(x => x.fecha >= hoy)
   const porDia = {}
-  proximos.forEach(x => { (porDia[x.per] = porDia[x.per] || []).push(x) })
-  const totalPend = proximos.filter(x => !x.mv).reduce((s, x) => s + Number(x.p.valor || 0), 0)
-  const semana = proximos.filter(x => !x.mv && x.per <= sumar(hoy, 7)).reduce((s, x) => s + Number(x.p.valor || 0), 0)
+  proximos.forEach(x => { (porDia[x.fecha] = porDia[x.fecha] || []).push(x) })
+  const suma = xs => xs.filter(x => !x.hecho).reduce((s, x) => s + x.valor, 0)
+  const semana = proximos.filter(x => x.fecha <= sumar(hoy, 6))
   const pendientesDato = d.pagos.filter(p => p.activo && p.pendiente_dato && (filtro === 'todos' || p.ambito === filtro))
+
+  const wa = (xs, t) => `https://wa.me/573158825395?text=${encodeURIComponent(textoWhatsApp(xs, t))}`
+  const deHoy = proximos.filter(x => x.fecha === hoy)
 
   return (
     <div className='space-y-3'>
       <div className='flex gap-2 text-sm flex-wrap'>
-        {[['todos', 'Todo'], ['empresa', 'Empresa'], ['personal', 'Personal']].map(([k, l]) => (
+        {[['empresa', 'Empresa'], ['personal', 'Personal'], ['todos', 'Todo']].map(([k, l]) => (
           <button key={k} className={`px-3 py-1 rounded-full border ${filtro === k ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 bg-white'}`} onClick={() => setFiltro(k)}>{l}</button>
         ))}
       </div>
       <div className='grid grid-cols-3 gap-2'>
-        <Caja t='Vencidos' v={pesos(vencidos.reduce((s, x) => s + Number(x.p.valor || 0), 0))} color={vencidos.length ? 'text-red-600' : ''} />
-        <Caja t='Próximos 7 días' v={pesos(semana)} />
-        <Caja t={`Próximos ${dias} días`} v={pesos(totalPend)} />
+        <Caja t='Hoy' v={pesos(suma(deHoy))} />
+        <Caja t='Próximos 7 días' v={pesos(suma(semana))} />
+        <Caja t='Vencidos' v={pesos(suma(vencidos))} color={vencidos.length ? 'text-red-600' : ''} />
       </div>
+      <div className='grid grid-cols-2 gap-2'>
+        <a href={wa([...vencidos, ...deHoy], `📅 Pagos de hoy · ${f(hoy)}`)} target='_blank' rel='noreferrer' className='btn text-center text-sm'>📲 Hoy a Mónica</a>
+        <a href={wa(semana, `🗓️ Pagos de la semana · desde ${f(hoy)}`)} target='_blank' rel='noreferrer' className='btn text-center text-sm'>📲 Semana a Mónica</a>
+      </div>
+      <p className='text-xs text-gray-500 text-center'>🏠 Fijos · 👷 Nómina · 🛒 Compras de materia prima. A Mónica le llega además por correo cada día a las 9 a. m. (los lunes, con toda la semana).</p>
 
       {vencidos.length > 0 && (
         <div className='card border-red-300'>
           <div className='font-semibold text-red-700 mb-1'>Vencidos sin registrar</div>
-          {vencidos.map(x => <FilaPago key={x.p.id + x.per} x={x} onPagar={() => setPagando(x)} mostrarFecha />)}
+          {vencidos.map(x => <FilaPago key={x.key} x={x} onPagar={() => setPagando(x)} mostrarFecha />)}
         </div>
       )}
 
       {Object.keys(porDia).sort().map(dia => {
         const xs = porDia[dia]
-        const pend = xs.filter(x => !x.mv).reduce((s, x) => s + Number(x.p.valor || 0), 0)
+        const pend = suma(xs)
         return (
           <div key={dia} className={`card ${dia === hoy ? 'border-gray-900' : ''}`}>
             <div className='flex justify-between font-semibold mb-1 capitalize'><span>{dia === hoy ? 'Hoy · ' : ''}{f(dia)}</span><span>{pend ? pesos(pend) : '✓'}</span></div>
-            {xs.map(x => <FilaPago key={x.p.id + x.per} x={x} onPagar={() => setPagando(x)} />)}
+            {xs.map(x => <FilaPago key={x.key} x={x} onPagar={() => setPagando(x)} />)}
           </div>
         )
       })}
       {Object.keys(porDia).length === 0 && <div className='card text-center text-gray-500 py-6'>No hay pagos en este periodo.</div>}
       <button className='btn w-full' onClick={() => setDias(dias === 31 ? 92 : 31)}>{dias === 31 ? 'Ver 3 meses' : 'Ver solo 1 mes'}</button>
 
+      {filtro !== 'personal' && !nominaPorEmpleado(d.emps) && <p className='text-xs text-amber-700'>La nómina sale en un solo pago: asígnale a cada empleado su día en Nómina → Empleados.</p>}
       {pendientesDato.length > 0 && (
         <div className='card border-amber-300'>
           <div className='font-semibold text-amber-800 mb-1'>Faltan datos ({pendientesDato.length})</div>
@@ -162,19 +177,23 @@ function Caja({ t, v, color = '' }) {
 }
 
 function FilaPago({ x, onPagar, mostrarFecha }) {
-  const { p, per, mv } = x
   return (
     <div className='flex items-center justify-between gap-2 py-2 border-t border-gray-100 first:border-0'>
-      <div className='min-w-0'>
-        <div className={`text-sm font-medium ${mv ? 'text-gray-400 line-through' : ''}`}>{p.concepto}</div>
-        <div className='text-xs text-gray-500'>
-          {mostrarFecha ? `${f(per)} · ` : ''}{p.ambito === 'empresa' ? 'Empresa' : 'Personal'}{p.estimado ? ' · aprox.' : ''}{p.medio ? ` · ${p.medio}` : ''}
-          {mv && <span className='text-green-700'> · ✓ pagado {f(mv.fecha)} {pesos(mv.valor)}</span>}
+      <div className='min-w-0 flex gap-2'>
+        <span className='text-lg leading-6'>{ICONO[x.tipo]}</span>
+        <div className='min-w-0'>
+          <div className={`text-sm font-medium ${x.hecho ? 'text-gray-400 line-through' : ''}`}>{x.concepto}</div>
+          <div className='text-xs text-gray-500'>
+            {mostrarFecha ? `${f(x.fecha)} · ` : ''}{x.detalle}
+            {x.hecho && <span className='text-green-700'> · ✓ {x.hechoTexto}</span>}
+          </div>
         </div>
       </div>
       <div className='flex items-center gap-2 flex-none'>
-        <span className='text-sm font-semibold'>{pesos(p.valor)}</span>
-        {!mv && <button className='btn text-xs px-2 py-1' onClick={onPagar}>Pagar</button>}
+        <span className='text-sm font-semibold'>{pesos(x.valor)}</span>
+        {!x.hecho && x.tipo === 'pago' && <button className='btn text-xs px-2 py-1' onClick={onPagar}>Pagar</button>}
+        {!x.hecho && x.tipo === 'nomina' && <Link href='/nomina' className='btn text-xs px-2 py-1'>Pagar</Link>}
+        {!x.hecho && x.tipo === 'compra' && <Link href='/compras' className='btn text-xs px-2 py-1'>Pedir</Link>}
       </div>
     </div>
   )
