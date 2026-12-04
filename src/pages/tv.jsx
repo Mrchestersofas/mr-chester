@@ -80,7 +80,7 @@ function TV() {
         <FlujoFabrica tv />
       </div>
       <div style={{ display: pagina === 3 ? 'block' : 'none' }}>
-        <PagosEnVivo />
+        <PagosEnVivo onUso={() => setPausa(Date.now() + 60000)} />
       </div>
       <div className='fixed bottom-3 left-1/2 -translate-x-1/2 flex gap-2'>
         {['Comercial', 'Mr. Nuts · Günter', 'Fábrica', 'Pagos'].map((t, i) => (
