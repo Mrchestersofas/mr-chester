@@ -6,6 +6,7 @@ import { CARAMELO, pesos, gramos, colorNuez, Modal } from '@/lib/nuts'
 
 export default function NutsProduccion({ datos, rpc }) {
   const nueces = datos.nueces.filter(n => n.activo)
+  const tienda = datos.yo?.rol === 'tienda' // la vendedora solo pone a la máquina: no arma batches ni ve crudo ni receta
   const [accion, setAccion] = useState(null) // { tipo, nuez }
   return (
     <div className='space-y-4'>
@@ -17,15 +18,15 @@ export default function NutsProduccion({ datos, rpc }) {
           const abiertos = datos.lotes.filter(l => l.nuez_id === n.id)
           return (
             <div key={n.id} className='bg-white rounded-2xl overflow-hidden shadow-sm'><div style={{ background: colorNuez(n.nombre), height: 10 }} /><div className='p-4 space-y-3'>
-              <div className='flex justify-between items-baseline'><h2 className='text-lg font-bold'>{n.nombre}</h2><span className='text-xs text-gray-500'>{n.nuez_g} g + {n.azucar_g} g azúcar + {n.canela_g} g canela</span></div>
-              <div className='grid grid-cols-3 gap-2 text-center'>
-                <Dato v={(crudo / 1000).toLocaleString('es-CO', { maximumFractionDigits: 2 }) + ' kg'} t='crudo' />
+              <div className='flex justify-between items-baseline'><h2 className='text-lg font-bold'>{n.nombre}</h2>{n.azucar_g != null && <span className='text-xs text-gray-500'>{n.nuez_g} g + {n.azucar_g} g azúcar + {n.canela_g} g canela</span>}</div>
+              <div className={`grid ${tienda ? 'grid-cols-2' : 'grid-cols-3'} gap-2 text-center`}>
+                {!tienda && <Dato v={(crudo / 1000).toLocaleString('es-CO', { maximumFractionDigits: 2 }) + ' kg'} t='crudo' />}
                 <Dato v={batches} t='batches listos' />
                 <Dato v={abiertos.length} t='bandejas abiertas' />
               </div>
-              <div className='text-xs text-gray-500'>Con el crudo alcanza para {Math.floor(crudo / n.nuez_g)} batches más. La compra de crudo se registra en Compras.</div>
-              <div className='grid grid-cols-2 gap-2'>
-                <Boton onClick={() => setAccion({ tipo: 'batches', n, max: Math.floor(crudo / n.nuez_g) })}>🛍️ Armar batches</Boton>
+              {!tienda && <div className='text-xs text-gray-500'>Con el crudo alcanza para {Math.floor(crudo / n.nuez_g)} batches más. La compra de crudo se registra en Compras.</div>}
+              <div className={`grid ${tienda ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
+                {!tienda && <Boton onClick={() => setAccion({ tipo: 'batches', n, max: Math.floor(crudo / n.nuez_g) })}>🛍️ Armar batches</Boton>}
                 <Boton onClick={() => setAccion({ tipo: 'maquina', n })} disabled={batches < 1}>🔥 A la máquina</Boton>
               </div>
             </div></div>

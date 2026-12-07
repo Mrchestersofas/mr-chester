@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CARAMELO, pesos, gramos, colorNuez, Modal } from '@/lib/nuts'
+import { estado } from './NutsCierre'
 
 /* Módulos de administración de Mr. Nuts, según `seccion`:
    ventas (del día y últimas) · control (lotes cerrados: faltantes por turno) · inventario (crudo, batches, bandejas, listos)
@@ -26,6 +27,21 @@ export default function NutsAdmin({ datos, rpc, seccion }) {
         <div className='flex flex-wrap gap-2'>{Object.entries(datos.hoy.por_medio || {}).map(([m, t]) => <span key={m} className='rounded-full px-3 py-1 text-sm' style={{ background: '#FBF4EA' }}>{m}: <b>{pesos(t)}</b></span>)}</div>
       </section>
       </>}
+
+      {seccion === 'ventas' && <section className='bg-white rounded-2xl p-4 shadow-sm space-y-2'>
+        <h2 className='font-bold text-lg'>🧾 Cierres de caja</h2>
+        {(datos.cierres || []).length === 0 ? <p className='text-sm text-gray-500'>Todavía no hay cierres.</p> : datos.cierres.map(c => {
+          const e = estado(Number(c.diferencia))
+          return (
+            <div key={c.id} className='rounded-xl p-3 text-sm' style={{ background: '#FAF8F5' }}>
+              <div className='flex justify-between gap-3'><b>{fecha(c.created_at)} · {c.usuario}</b><b style={{ color: e.c }}>{e.t}</b></div>
+              <div className='text-xs text-gray-500'>{pesos(c.total)} en {c.ventas} ventas · {['Efectivo', 'Datáfono', 'Transferencia'].map(k => `${k} ${pesos(c.contado[k])}/${pesos(c.sistema[k])}`).join(' · ')}</div>
+              {c.nota && <div className='text-xs mt-1'>📝 {c.nota}</div>}
+            </div>
+          )
+        })}
+        <p className='text-[11px] text-gray-400'>Contado / sistema por medio de pago.</p>
+      </section>}
 
       {seccion === 'control' && <section className='bg-white rounded-2xl p-4 shadow-sm space-y-3'>
         <div className='flex justify-between items-baseline gap-2 flex-wrap'><h2 className='font-bold text-lg'>Control de lotes cerrados</h2><span className='text-sm' style={{ color: faltante > 0 ? '#9B1C1C' : '#1F6B3F' }}>Faltante total: <b>{gramos(faltante)}</b></span></div>

@@ -16,7 +16,7 @@ import { CARAMELO, mensaje } from '@/lib/nuts'
 const MODULOS = [
   { k: 'pos', l: 'POS', i: '🛒', roles: ['tienda', 'admin'] },
   { k: 'bandejas', l: 'Bandejas', i: '🥜', roles: ['tienda', 'admin'] },
-  { k: 'produccion', l: 'Producción', i: '🔥', roles: ['produccion', 'admin'] },
+  { k: 'produccion', l: 'Producción', i: '🔥', roles: ['tienda', 'produccion', 'admin'] },
   { k: 'planear', l: 'Planear', i: '📅', roles: ['produccion', 'admin'] },
   { k: 'compras', l: 'Compras', i: '📦', roles: ['produccion', 'admin'] },
   { k: 'inventario', l: 'Inventario', i: '📋', roles: ['produccion', 'admin'] },

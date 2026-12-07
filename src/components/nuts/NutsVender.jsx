@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CARAMELO, pesos, colorNuez, Modal } from '@/lib/nuts'
+import { BotonCierre } from './NutsCierre'
 
 /* POS de la tienda: productos con foto, se tocan para agregarlos y se cobra con el medio de pago.
    Al cobrar, el sistema descuenta los gramos de las bandejas (lotes) de cada nuez, de la más vieja a la más nueva;
@@ -72,6 +73,7 @@ export default function NutsVender({ datos, rpc }) {
         <div><div className='text-xs text-gray-500'>Vendido hoy</div><div className='text-2xl font-bold' style={{ color: CARAMELO }}>{pesos(datos.hoy.total)}</div></div>
         <div className='text-right'><div className='text-xs text-gray-500'>Ventas</div><div className='text-2xl font-bold'>{datos.hoy.ventas}</div></div>
       </div>
+      <BotonCierre datos={datos} rpc={rpc} />
 
       <div className='flex gap-2 overflow-x-auto pb-1'>
         {cats.map(c => (
