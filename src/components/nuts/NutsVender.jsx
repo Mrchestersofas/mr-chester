@@ -84,7 +84,8 @@ export default function NutsVender({ datos, rpc }) {
 
       {aviso && !abierto && <p className='rounded-xl p-3 font-semibold' style={{ background: aviso.ok ? '#EAF5EE' : '#FDECEC', color: aviso.ok ? '#1F6B3F' : '#9B1C1C' }}>{aviso.t}</p>}
 
-      <div className='grid gap-3' style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+      {/* Siempre 2 columnas en celular (aunque tenga letra grande o zoom), más en pantallas grandes */}
+      <div className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3'>
         {vis.map(p => {
           const [titulo, pres] = p.nombre.split(' · ')
           const nueces = Object.keys(p.receta || {}).map(nombreNuez)
@@ -92,7 +93,8 @@ export default function NutsVender({ datos, rpc }) {
             <button key={p.id} onClick={() => sumar(p.id, 1)} className='bg-white rounded-2xl overflow-hidden text-left shadow-sm relative flex flex-col active:scale-95 transition-transform'
               style={{ border: carrito[p.id] ? `3px solid ${CARAMELO}` : '1px solid #E7D9C6' }}>
               <div className='w-full' style={{ aspectRatio: '1 / 1', background: nueces[0] ? colorNuez(nueces[0]) : '#EFE6DA' }}>
-                {p.foto && <img src={p.foto} alt='' loading='lazy' className='w-full h-full' style={{ objectFit: 'cover' }} />}
+                {p.foto ? <img src={p.foto} alt='' loading='lazy' className='w-full h-full' style={{ objectFit: 'cover' }} />
+                  : <div className='w-full h-full flex items-center justify-center text-5xl' style={{ opacity: .85 }}>🥜</div>}
               </div>
               <div className='p-2.5 flex-1 flex flex-col'>
                 <div className='font-bold leading-tight'>{titulo}</div>
