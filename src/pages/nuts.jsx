@@ -10,7 +10,7 @@ import NutsAdmin from '@/components/nuts/NutsAdmin'
 import { CARAMELO, mensaje } from '@/lib/nuts'
 
 /* Mr. Nuts: ERP con menú por módulos. Cada persona entra con usuario + PIN y ve solo sus módulos:
-   tienda → POS, Bandejas y Producción (a la máquina) · vendedora (ferias) → solo POS, con sus propias ventas y su cierre · producción → Producción, Planear, Compras, Inventario · admin → todo.
+   tienda → POS, Bandejas, Producción (a la máquina), Compras (entradas sin precio) e Inventario (conteo) · vendedora (ferias) → solo POS, con sus propias ventas y su cierre · producción → Producción, Planear, Compras, Inventario · admin → todo.
    Todo pasa por funciones seguras de la base (nuts_*): nadie lee las tablas directo. */
 
 const MODULOS = [
@@ -18,8 +18,8 @@ const MODULOS = [
   { k: 'bandejas', l: 'Bandejas', i: '🥜', roles: ['tienda', 'admin'] },
   { k: 'produccion', l: 'Producción', i: '🔥', roles: ['tienda', 'produccion', 'admin'] },
   { k: 'planear', l: 'Planear', i: '📅', roles: ['produccion', 'admin'] },
-  { k: 'compras', l: 'Compras', i: '📦', roles: ['produccion', 'admin'] },
-  { k: 'inventario', l: 'Inventario', i: '📋', roles: ['produccion', 'admin'] },
+  { k: 'compras', l: 'Compras', i: '📦', roles: ['tienda', 'produccion', 'admin'] },
+  { k: 'inventario', l: 'Inventario', i: '📋', roles: ['tienda', 'produccion', 'admin'] },
   { k: 'ventas', l: 'Ventas', i: '📊', roles: ['admin'] },
   { k: 'control', l: 'Control', i: '🔍', roles: ['admin'] },
   { k: 'ajustes', l: 'Ajustes', i: '⚙️', roles: ['admin'] },

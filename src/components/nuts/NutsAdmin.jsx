@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CARAMELO, pesos, gramos, colorNuez, Modal } from '@/lib/nuts'
 import { estado } from './NutsCierre'
+import Conteo from './NutsConteo'
 
 /* Módulos de administración de Mr. Nuts, según `seccion`:
    ventas (del día y últimas) · control (lotes cerrados: faltantes por turno) · inventario (crudo, batches, bandejas, listos)
@@ -15,7 +16,7 @@ export default function NutsAdmin({ datos, rpc, seccion }) {
   const faltante = datos.cerrados.reduce((a, c) => a + Math.max(0, Number(c.diferencia)), 0)
   return (
     <div className='space-y-6'>
-      {seccion === 'inventario' && <Inventario datos={datos} nombreNuez={nombreNuez} />}
+      {seccion === 'inventario' && <Inventario datos={datos} nombreNuez={nombreNuez} rpc={rpc} />}
       {seccion === 'ventas' && <>
       <section className='bg-white rounded-2xl p-4 shadow-sm space-y-3'>
         <h2 className='font-bold text-lg'>Hoy</h2>
@@ -169,10 +170,14 @@ function Editar({ e, nueces, rpc, cerrar }) {
   )
 }
 
-function Inventario({ datos, nombreNuez }) {
+function Inventario({ datos, nombreNuez, rpc }) {
   const listos = datos.productos.filter(p => p.stock > 0)
+  const [contar, setContar] = useState(false)
+  const puede = ['tienda', 'admin'].includes(datos.yo?.rol)
   return (
     <>
+      {puede && <button onClick={() => setContar(true)} className='w-full rounded-2xl py-4 font-bold text-white shadow-sm' style={{ background: CARAMELO }}>📝 Contar inventario</button>}
+      {contar && <Conteo datos={datos} rpc={rpc} cerrar={() => setContar(false)} />}
       <section className='bg-white rounded-2xl p-4 shadow-sm space-y-3'>
         <h2 className='font-bold text-lg'>Por nuez</h2>
         <div className='grid gap-3' style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
