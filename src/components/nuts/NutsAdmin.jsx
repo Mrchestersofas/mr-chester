@@ -78,7 +78,7 @@ export default function NutsAdmin({ datos, rpc, seccion }) {
       <Lista titulo='Nueces' nuevo={() => setEdit({ tipo: 'nuez', item: { nombre: '', caja_kg: 12.5, nuez_g: 550, azucar_g: 450, canela_g: 8, activo: true } })}
         filas={datos.nueces.map(n => ({ k: n.id, t: n.nombre, s: `Caja de ${n.caja_kg} kg · batch: ${n.nuez_g} g + ${n.azucar_g} g azúcar + ${n.canela_g} g canela`, off: !n.activo, onClick: () => setEdit({ tipo: 'nuez', item: n }) }))} />
       <Lista titulo='Usuarios' nuevo={() => setEdit({ tipo: 'usuario', item: { nombre: '', usuario: '', rol: 'tienda', activo: true } })}
-        filas={datos.usuarios.map(u => ({ k: u.id, t: u.nombre, s: `${u.usuario} · ${{ admin: 'Administrador', produccion: 'Producción', tienda: 'Tienda' }[u.rol]}`, off: !u.activo, onClick: () => setEdit({ tipo: 'usuario', item: u }) }))} />
+        filas={datos.usuarios.map(u => ({ k: u.id, t: u.nombre, s: `${u.usuario} · ${{ admin: 'Administrador', produccion: 'Producción', tienda: 'Tienda', vendedora: 'Vendedora (feria)' }[u.rol]}`, off: !u.activo, onClick: () => setEdit({ tipo: 'usuario', item: u }) }))} />
       </>}
 
       {edit && <Editar e={edit} nueces={datos.nueces.filter(n => n.activo)} rpc={rpc} cerrar={() => setEdit(null)} />}
@@ -155,6 +155,7 @@ function Editar({ e, nueces, rpc, cerrar }) {
         <label className='block text-sm font-semibold'>Rol
           <select value={f.rol} onChange={ev => set('rol', ev.target.value)} className='w-full mt-1' style={{ fontSize: 16, padding: 10 }}>
             <option value='tienda'>Tienda (vende, prueba, cierra lotes)</option>
+            <option value='vendedora'>Vendedora de feria (solo vende y hace su cierre)</option>
             <option value='produccion'>Producción (compras, batches, máquina)</option>
             <option value='admin'>Administrador (todo)</option>
           </select>

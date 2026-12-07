@@ -70,7 +70,7 @@ export default function NutsVender({ datos, rpc }) {
   return (
     <div className='space-y-4'>
       <div className='flex items-center justify-between gap-3 bg-white rounded-2xl px-4 py-3 shadow-sm'>
-        <div><div className='text-xs text-gray-500'>Vendido hoy</div><div className='text-2xl font-bold' style={{ color: CARAMELO }}>{pesos(datos.hoy.total)}</div></div>
+        <div><div className='text-xs text-gray-500'>{datos.yo?.rol === 'vendedora' ? 'Vendiste hoy' : 'Vendido hoy'}</div><div className='text-2xl font-bold' style={{ color: CARAMELO }}>{pesos(datos.hoy.total)}</div></div>
         <div className='text-right'><div className='text-xs text-gray-500'>Ventas</div><div className='text-2xl font-bold'>{datos.hoy.ventas}</div></div>
       </div>
       <BotonCierre datos={datos} rpc={rpc} />
