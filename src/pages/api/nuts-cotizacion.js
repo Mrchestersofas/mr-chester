@@ -27,74 +27,138 @@ function venceEl(c) {
   return b.toISOString().slice(0, 10)
 }
 
-function marco(cuerpo) {
+const ARDILLA = SITIO + '/nuts-ardilla.jpg'
+const LETRA_PEQUENA = [
+  'Precios en pesos colombianos. Aceptamos casi todo, menos pago en nueces.',
+  'Tostamos en pequeños lotes: confirma con tiempo y la ardilla separa tu fecha.',
+  'Advertencia: produce el síndrome de "solo una más". No nos hacemos responsables.',
+  'Si las vas a regalar, cómprate una para ti. Nadie quiere ver a alguien triste en la oficina.',
+]
+const p = (txt, extra = '') => `<p style="margin:0;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:${C.texto};${extra}">${txt}</p>`
+
+function marco(cuerpo, pie = true) {
   return `<!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Mr Nuts</title></head>
 <body style="margin:0;padding:0;background:${C.crema};">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:${C.crema};padding:24px 12px;"><tr><td align="center">
 <table width="580" cellpadding="0" cellspacing="0" style="max-width:580px;width:100%;background:#ffffff;border-radius:24px;overflow:hidden;">
-  <tr><td style="background:${C.cafe};padding:24px;text-align:center;">
-    <img src="${LOGO}" alt="Mr Nuts" width="110" style="display:block;margin:0 auto;border-radius:12px;max-width:110px;">
-  </td></tr>
   ${cuerpo}
+  ${pie ? `<tr><td style="padding:6px 28px 26px;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:${C.arena};border-radius:16px;"><tr>
+      <td width="70" style="padding:14px 0 14px 16px;"><img src="${ARDILLA}" width="54" alt="" style="display:block;border-radius:12px;"></td>
+      <td style="padding:14px 16px;font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:${C.texto};"><b>Dato de la ardilla:</b> nuestras nueces se tuestan y caramelizan a mano, en pequeños lotes, para que lleguen crujiendo. Lo de "solo una más" va por tu cuenta. 😏</td>
+    </tr></table>
+  </td></tr>` : ''}
   <tr><td style="background:${C.cafe};padding:20px 24px;text-align:center;">
-    <p style="margin:0;font-family:Georgia,serif;font-size:15px;color:#ffffff;">Mr Nuts · Fresh roasted nuts 🐿️</p>
-    <p style="margin:8px 0 0;font-family:Arial,sans-serif;font-size:12px;"><a href="${WEB}" style="color:${C.dorado};text-decoration:none;font-weight:700;">mrnuts.com.co</a> &nbsp;·&nbsp; <a href="${IG}" style="color:${C.dorado};text-decoration:none;font-weight:700;">@mr.nutscol</a></p>
+    <p style="margin:0;font-family:Georgia,serif;font-size:16px;color:#ffffff;">Con cariño (y canela),</p>
+    <p style="margin:4px 0 0;font-family:Georgia,serif;font-size:16px;color:#ffffff;">la ardilla y el equipo de Mr Nuts 🐿️</p>
+    <p style="margin:12px 0 0;font-family:Arial,sans-serif;font-size:12px;"><a href="${WEB}" style="color:${C.dorado};text-decoration:none;font-weight:700;">mrnuts.com.co</a> &nbsp;·&nbsp; <a href="${IG}" style="color:${C.dorado};text-decoration:none;font-weight:700;">@mr.nutscol</a></p>
   </td></tr>
 </table></td></tr></table>
 </body></html>`
 }
 
+function boton(c, texto) {
+  const asunto = encodeURIComponent(`¡La quiero! Cotización ${c.numero}`)
+  const cuerpo = encodeURIComponent(`Hola ardilla 🐿️, confirmo la cotización ${c.numero}. `)
+  return `<a href="mailto:${COPIA}?subject=${asunto}&body=${cuerpo}" style="display:inline-block;background:${C.dorado};color:${C.cafe};text-decoration:none;font-family:'Arial Black',Arial,sans-serif;font-weight:900;font-size:18px;padding:16px 34px;border-radius:999px;">${texto}</a>`
+}
+
 function html(c) {
   const primer = esc((c.cliente?.nombre || '').trim().split(' ')[0])
-  const td = `padding:12px 0;border-bottom:1px solid ${C.arena};font-family:Arial,sans-serif;font-size:15px;color:${C.texto};`
-  const filas = (c.items || []).map(it => `
-    <tr>
-      <td style="${td}"><b>${Number(it.cantidad)} ×</b> ${esc(it.nombre)}${it.detalle ? `<br><span style="color:${C.suave};font-size:13px;">${esc(it.detalle)}</span>` : ''}${it.cantidad > 1 ? `<br><span style="color:${C.suave};font-size:13px;">${pesos(it.precio)} c/u</span>` : ''}</td>
-      <td style="${td}text-align:right;vertical-align:top;white-space:nowrap;">${pesos(it.precio * it.cantidad)}</td>
-    </tr>`).join('')
+  const fotos = c.fotos || {}
   const sub = (c.items || []).reduce((s, it) => s + it.precio * it.cantidad, 0)
+  const fila = it => {
+    const f = it.producto_id && fotos[it.producto_id]
+    return `
+    <tr>
+      <td width="60" style="padding:10px 0;vertical-align:top;">${f ? `<img src="${esc(f)}" width="52" height="52" alt="" style="display:block;width:52px;height:52px;border-radius:14px;object-fit:cover;">` : `<div style="width:52px;height:52px;border-radius:14px;background:${C.dorado};text-align:center;line-height:52px;font-size:26px;">🥜</div>`}</td>
+      <td style="padding:10px 8px;font-family:Arial,sans-serif;font-size:15px;line-height:1.4;color:${C.texto};vertical-align:top;"><b>${Number(it.cantidad)} ×</b> ${esc(it.nombre)}${it.detalle ? `<br><span style="color:${C.suave};font-size:13px;">${esc(it.detalle)}</span>` : ''}${it.cantidad > 1 ? `<br><span style="color:${C.suave};font-size:13px;">${pesos(it.precio)} c/u</span>` : ''}</td>
+      <td style="padding:10px 0;font-family:Arial,sans-serif;font-size:15px;color:${C.texto};text-align:right;white-space:nowrap;vertical-align:top;">${pesos(it.precio * it.cantidad)}</td>
+    </tr>`
+  }
   return marco(`
-  <tr><td style="padding:28px 28px 8px;">
-    <p style="margin:0;font-family:Arial,sans-serif;font-size:17px;color:${C.texto};">Hola${primer ? ' ' + primer : ''} 👋</p>
-    <p style="margin:10px 0 0;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:${C.texto};">Gracias por pensar en Mr Nuts${c.empresa ? ` para <b>${esc(c.empresa)}</b>` : ''}. Esta es la cotización que preparamos para ti: nueces tostadas y caramelizadas a mano, en pequeños lotes.</p>
+  <tr><td style="background:${C.cafe};padding:24px 24px 0;text-align:center;">
+    <img src="${LOGO}" alt="Mr Nuts" width="110" style="display:block;margin:0 auto 18px;border-radius:12px;max-width:110px;">
   </td></tr>
-  <tr><td style="padding:12px 28px;">
-    <div style="background:${C.cafe};border-radius:16px;padding:16px;text-align:center;">
-      <div style="font-family:Arial,sans-serif;font-size:11px;letter-spacing:3px;color:${C.dorado};font-weight:700;">COTIZACIÓN</div>
-      <div style="font-family:Georgia,serif;font-size:30px;color:#ffffff;margin-top:4px;">${esc(c.numero)}</div>
-    </div>
+  <tr><td style="background:${C.cafe};text-align:center;padding:0 24px 30px;">
+    <div style="display:inline-block;background:${C.dorado};color:${C.cafe};font-family:'Arial Black',Arial,sans-serif;font-weight:900;font-size:34px;letter-spacing:1px;padding:10px 26px;border-radius:999px;">¡CRUNCH TIME!</div>
+    <h1 style="margin:20px 0 0;color:#ffffff;font-family:Georgia,serif;font-weight:normal;font-size:27px;line-height:1.3;">${primer ? primer + ', la' : 'La'} ardilla ya<br>hizo las cuentas 🐿️🧮</h1>
   </td></tr>
-  <tr><td style="padding:8px 28px;">
-    <table width="100%" cellpadding="0" cellspacing="0">${filas}
+
+  <tr><td style="padding:26px 28px 6px;">
+    ${p(`Hola${primer ? ' ' + primer : ''} 👋`)}
+    ${p(`Nos pediste una cotización y la ardilla se puso seria (duró 5 minutos, es un récord). Aquí está, con todo el crunch incluido.`, 'margin-top:10px;')}
+    ${c.empresa ? p(`Regalar Mr Nuts en <b>${esc(c.empresa)}</b> es de esas decisiones que nadie discute. En serio: nunca nos han devuelto una caja. 🎁`, 'margin-top:10px;') : ''}
+  </td></tr>
+
+  <tr><td style="padding:16px 28px 6px;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:${C.arena};border-radius:18px;"><tr><td style="padding:16px 18px;text-align:center;">
+      <div style="font-family:Arial,sans-serif;font-size:12px;letter-spacing:3px;font-weight:700;color:${C.suave};">TU COTIZACIÓN</div>
+      <div style="font-family:Georgia,serif;font-size:34px;color:${C.cafe};margin-top:2px;">${esc(c.numero)}</div>
+    </td></tr></table>
+  </td></tr>
+
+  <tr><td style="padding:18px 28px 4px;">
+    <p style="margin:0 0 4px;font-family:Arial,sans-serif;font-size:12px;letter-spacing:3px;font-weight:700;color:${C.suave};">LO QUE VA EN LA BOLSA 🛍️</p>
+    <table width="100%" cellpadding="0" cellspacing="0">${(c.items || []).map(fila).join('')}
       ${Number(c.descuento) > 0 ? `
-      <tr><td style="${td}color:${C.suave};">Subtotal</td><td style="${td}text-align:right;">${pesos(sub)}</td></tr>
-      <tr><td style="${td}color:#1F6B3F;">Descuento</td><td style="${td}text-align:right;color:#1F6B3F;font-weight:700;">−${pesos(c.descuento)}</td></tr>` : ''}
-      <tr><td style="padding:14px 0 0;font-family:Arial,sans-serif;font-size:17px;font-weight:700;color:${C.cafe};">Total</td>
-          <td style="padding:14px 0 0;font-family:Georgia,serif;font-size:24px;font-weight:700;color:${C.cafe};text-align:right;">${pesos(c.total)}</td></tr>
+      <tr><td colspan="2" style="padding:8px 0 2px;border-top:2px solid ${C.arena};font-family:Arial,sans-serif;font-size:14px;color:${C.suave};">Subtotal</td><td style="padding:8px 0 2px;border-top:2px solid ${C.arena};font-family:Arial,sans-serif;font-size:14px;color:${C.suave};text-align:right;">${pesos(sub)}</td></tr>
+      <tr><td colspan="2" style="padding:2px 0;font-family:Arial,sans-serif;font-size:15px;color:#1F6B3F;">🎁 Descuento de la ardilla</td><td style="padding:2px 0;font-family:Arial,sans-serif;font-size:15px;color:#1F6B3F;text-align:right;font-weight:700;">−${pesos(c.descuento)}</td></tr>` : ''}
     </table>
-    <p style="margin:6px 0 0;font-family:Arial,sans-serif;font-size:12px;color:${C.suave};text-align:right;">Precios en pesos colombianos</p>
   </td></tr>
-  <tr><td style="padding:14px 28px;">
-    <div style="background:${C.arena};border:2px dashed ${C.dorado};border-radius:16px;padding:14px;text-align:center;font-family:Arial,sans-serif;font-size:15px;color:${C.texto};">⏳ Válida hasta el <b>${fecha(venceEl(c))}</b></div>
+
+  <tr><td style="padding:12px 28px 6px;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:${C.cafe};border-radius:18px;"><tr>
+      <td style="padding:18px 20px;font-family:Arial,sans-serif;font-size:14px;letter-spacing:3px;font-weight:700;color:${C.dorado};">TOTAL</td>
+      <td style="padding:18px 20px;font-family:Georgia,serif;font-size:30px;color:#ffffff;text-align:right;white-space:nowrap;">${pesos(c.total)}</td>
+    </tr></table>
   </td></tr>
-  ${c.observaciones ? `<tr><td style="padding:4px 28px 10px;"><p style="margin:0 0 4px;font-family:Arial,sans-serif;font-size:11px;letter-spacing:2px;font-weight:700;color:${C.suave};">OBSERVACIONES</p><p style="margin:0;font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:${C.texto};">${esc(c.observaciones).replace(/\n/g, '<br>')}</p></td></tr>` : ''}
-  <tr><td style="padding:10px 28px 28px;text-align:center;">
-    <p style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:15px;color:${C.texto};">¿La confirmamos o ajustamos algo? Responde este correo y la ardilla se pone manos a la obra. 🐿️</p>
+
+  <tr><td style="padding:12px 28px 4px;">
+    ${p(`⏳ Válida hasta el <b>${fecha(venceEl(c))}</b>. Después de esa fecha la ardilla se pone nerviosa… y los precios también.`, 'font-size:15px;text-align:center;')}
+  </td></tr>
+
+  ${c.observaciones ? `<tr><td style="padding:14px 28px 4px;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:2px solid ${C.arena};border-radius:16px;"><tr><td style="padding:14px 18px;">
+      <p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:12px;letter-spacing:3px;font-weight:700;color:${C.suave};">LO QUE ACORDAMOS 📝</p>
+      ${p(esc(c.observaciones).replace(/\n/g, '<br>'), 'font-size:15px;')}
+    </td></tr></table>
+  </td></tr>` : ''}
+
+  <tr><td style="padding:14px 28px 4px;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:${C.arena};border-radius:16px;border:2px dashed ${C.dorado};"><tr><td style="padding:16px 20px;">
+      <p style="margin:0 0 10px;font-family:Arial,sans-serif;font-size:12px;letter-spacing:3px;font-weight:700;color:${C.suave};">LA LETRA PEQUEÑA DE LA ARDILLA 🐿️</p>
+      ${LETRA_PEQUENA.map((t, i) => `<p style="margin:0 0 8px;font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:${C.texto};"><b style="color:${C.cafe};">${i + 1}.</b> ${t}</p>`).join('')}
+    </td></tr></table>
+  </td></tr>
+
+  <tr><td style="padding:22px 28px 8px;text-align:center;">
+    <div style="font-size:40px;line-height:1;">🐿️🥜✨</div>
+    <p style="margin:10px 0 16px;font-family:Georgia,serif;font-size:22px;line-height:1.3;color:${C.cafe};">¿Le damos crunch a este pedido?</p>
+    ${boton(c, '¡La quiero! 🐿️')}
+    ${p(`O responde este correo y cuéntanos qué ajustamos: cantidades, empaque, tarjetas, fecha… la ardilla es flexible (menos con el precio de las macadamias).`, 'font-size:13px;color:' + C.suave + ';margin-top:14px;')}
   </td></tr>`)
 }
 
 function htmlSeguimiento(c, mensaje) {
   const items = (c.items || []).map(it => `${Number(it.cantidad)} × ${esc(it.nombre)}`).join(' · ')
   return marco(`
-  <tr><td style="padding:28px;">
-    <p style="margin:0 0 22px;font-family:Arial,sans-serif;font-size:16px;line-height:1.7;color:${C.texto};">${esc(mensaje).replace(/\n/g, '<br>')}</p>
-    <div style="background:${C.arena};border-radius:16px;padding:16px;font-family:Arial,sans-serif;color:${C.texto};">
-      <div style="font-size:11px;letter-spacing:2px;font-weight:700;color:${C.suave};">TU COTIZACIÓN ${esc(c.numero)}</div>
+  <tr><td style="background:${C.cafe};padding:22px 24px;text-align:center;">
+    <img src="${ARDILLA}" alt="" width="64" style="display:block;margin:0 auto 10px;border-radius:12px;">
+    <div style="display:inline-block;background:${C.dorado};color:${C.cafe};font-family:'Arial Black',Arial,sans-serif;font-weight:900;font-size:22px;padding:8px 22px;border-radius:999px;">TOC, TOC… ¡LA ARDILLA! 🐿️</div>
+  </td></tr>
+  <tr><td style="padding:26px 28px 6px;">
+    ${p(esc(mensaje).replace(/\n/g, '<br>'), 'font-size:17px;line-height:1.7;')}
+  </td></tr>
+  <tr><td style="padding:14px 28px 6px;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:${C.arena};border-radius:16px;"><tr><td style="padding:16px 18px;font-family:Arial,sans-serif;color:${C.texto};">
+      <div style="font-size:12px;letter-spacing:3px;font-weight:700;color:${C.suave};">TU COTIZACIÓN ${esc(c.numero)}</div>
       <div style="font-size:14px;margin-top:6px;">${items}</div>
-      <div style="font-size:14px;margin-top:6px;">Total: <b>${pesos(c.total)}</b> · válida hasta el ${fecha(venceEl(c))}</div>
-    </div>
-  </td></tr>`)
+      <div style="font-size:15px;margin-top:8px;">Total: <b style="color:${C.cafe};">${pesos(c.total)}</b> · válida hasta el ${fecha(venceEl(c))}</div>
+    </td></tr></table>
+  </td></tr>
+  <tr><td style="padding:20px 28px 8px;text-align:center;">${boton(c, '¡La quiero! 🐿️')}</td></tr>`)
 }
 
 export default async function handler(req, res) {
