@@ -17,6 +17,12 @@ const ERRORES = {
   receta: 'Revisa los gramos de cada nuez.',
   nombre: 'Falta el nombre.',
   propio_rol: 'No puedes quitarte a ti mismo el rol de administrador.',
+  correo: 'Ese correo parece incompleto.',
+  medio: 'Elige cómo pagó.',
+  cot_item: 'Revisa el nombre y el precio de cada producto.',
+  cot_descuento: 'El descuento no puede ser mayor al subtotal.',
+  cot_no: 'No encontré esa cotización.',
+  cot_vendida: 'Esa cotización ya se cobró.',
 }
 export function mensaje(e) {
   const m = String(e?.message || e || '')

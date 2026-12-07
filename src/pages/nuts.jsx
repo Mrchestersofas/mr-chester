@@ -7,6 +7,7 @@ import NutsProduccion from '@/components/nuts/NutsProduccion'
 import NutsCompras from '@/components/nuts/NutsCompras'
 import NutsPlanear from '@/components/nuts/NutsPlanear'
 import NutsAdmin from '@/components/nuts/NutsAdmin'
+import NutsCotizaciones from '@/components/nuts/NutsCotizaciones'
 import { CARAMELO, mensaje } from '@/lib/nuts'
 
 /* Mr. Nuts: ERP con menú por módulos. Cada persona entra con usuario + PIN y ve solo sus módulos:
@@ -15,6 +16,7 @@ import { CARAMELO, mensaje } from '@/lib/nuts'
 
 const MODULOS = [
   { k: 'pos', l: 'POS', i: '🛒', roles: ['tienda', 'vendedora', 'admin'] },
+  { k: 'cotizaciones', l: 'Cotizaciones', i: '📝', roles: ['tienda', 'admin'] },
   { k: 'bandejas', l: 'Bandejas', i: '🥜', roles: ['tienda', 'admin'] },
   { k: 'produccion', l: 'Producción', i: '🔥', roles: ['tienda', 'produccion', 'admin'] },
   { k: 'planear', l: 'Planear', i: '📅', roles: ['produccion', 'admin'] },
@@ -82,6 +84,13 @@ function Nuts() {
   const actual = mods.find(m => m.k === vista) || mods[0]
   const ir = k => { setVista(k); setMenu(false) }
   const props = { datos, rpc }
+  // Correo de una cotización (o de un seguimiento): la ruta del servidor revisa usuario + PIN
+  async function correoCot(id, seguimiento) {
+    try {
+      const r = await fetch('/api/nuts-cotizacion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ u: cred.u, k: cred.k, id, seguimiento }) })
+      return await r.json().catch(() => ({ ok: false, error: 'Respuesta inválida' }))
+    } catch (e) { return { ok: false, error: 'No hubo conexión para enviar el correo.' } }
+  }
 
   if (cargando) return <Fondo><p className='p-6 text-gray-500'>Cargando…</p></Fondo>
   if (!cred || !datos) return (
@@ -120,6 +129,7 @@ function Nuts() {
             {error && <p className='rounded-xl p-3 mb-4 text-sm' style={{ background: '#FDECEC', color: '#9B1C1C' }}>{error}</p>}
             <h1 className='hidden md:block text-2xl font-bold mb-4'>{actual?.i} {actual?.l}</h1>
             {actual?.k === 'pos' ? <NutsVender {...props} />
+              : actual?.k === 'cotizaciones' ? <NutsCotizaciones {...props} correoCot={correoCot} />
               : actual?.k === 'bandejas' ? <NutsBandejas {...props} />
               : actual?.k === 'produccion' ? <NutsProduccion {...props} />
               : actual?.k === 'planear' ? <NutsPlanear {...props} />
