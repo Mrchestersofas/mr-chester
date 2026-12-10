@@ -21,7 +21,7 @@ const MODULOS = [
   { k: 'produccion', l: 'Producción', i: '🔥', roles: ['tienda', 'produccion', 'admin'] },
   { k: 'planear', l: 'Planear', i: '📅', roles: ['produccion', 'admin'] },
   { k: 'compras', l: 'Compras', i: '📦', roles: ['tienda', 'produccion', 'admin'] },
-  { k: 'inventario', l: 'Inventario', i: '📋', roles: ['tienda', 'produccion', 'admin'] },
+  { k: 'inventario', l: 'Inventario', i: '📋', roles: ['tienda', 'produccion', 'vendedora', 'admin'] },
   { k: 'ventas', l: 'Ventas', i: '📊', roles: ['admin'] },
   { k: 'control', l: 'Control', i: '🔍', roles: ['admin'] },
   { k: 'ajustes', l: 'Ajustes', i: '⚙️', roles: ['admin'] },
@@ -35,6 +35,7 @@ function Nuts() {
   const [error, setError] = useState(null)
   const [vista, setVista] = useState(null)
   const [menu, setMenu] = useState(false)
+  const [elegirBodega, setElegirBodega] = useState(false)
 
   async function cargar(c = cred) {
     if (!c) return null
@@ -109,13 +110,31 @@ function Nuts() {
         </button>
       ))}
       <div className='border-t mt-3 pt-3 px-3 text-sm' style={{ borderColor: 'rgba(255,255,255,.2)', color: '#C9A07A' }}>
+        <div className='mb-2'><Bodega /></div>
         {yo.nombre}<br /><button onClick={salir} className='underline mt-1' style={{ color: '#F1E6D8' }}>Salir</button>
       </div>
     </nav>
   )
 
+  // Bodega en la que está trabajando: el admin la puede cambiar; los demás tienen la suya fija
+  const Bodega = () => yo?.bodega ? (
+    <button onClick={() => yo.rol === 'admin' && setElegirBodega(true)} className='rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap' style={{ background: 'rgba(255,255,255,.16)', color: '#fff', border: '1px solid rgba(255,255,255,.3)' }}>
+      📍 {yo.bodega}{yo.rol === 'admin' ? ' ▾' : ''}
+    </button>) : null
+
   return (
     <Fondo>
+      {elegirBodega && <div className='fixed inset-0 z-50 flex items-end md:items-center justify-center p-3' style={{ background: 'rgba(0,0,0,.45)' }} onClick={() => setElegirBodega(false)}>
+        <div className='bg-white rounded-2xl p-4 w-full max-w-sm space-y-2' onClick={e => e.stopPropagation()}>
+          <h2 className='font-bold text-lg'>¿En qué bodega estás?</h2>
+          <p className='text-xs text-gray-500'>Lo que vendas, armes o cuentes se descuenta de esta bodega.</p>
+          {(datos.bodegas || []).filter(b => b.activa).map(b => (
+            <button key={b.id} onClick={async () => { try { await rpc('nuts_mi_bodega', { p_bodega: b.id }) } catch (e) { setError(e.message) } setElegirBodega(false) }}
+              className='w-full text-left rounded-xl p-3 border font-semibold' style={b.id === yo.bodega_id ? { borderColor: CARAMELO, background: '#FBF4EA' } : { borderColor: '#EFE6D8' }}>
+              📍 {b.nombre}{b.bandeja ? <span className='text-xs font-normal text-gray-500'> · produce y arma</span> : null}
+            </button>))}
+        </div>
+      </div>}
       <div className='flex min-h-screen'>
         {mods.length > 1 && <aside className='hidden md:block w-56 flex-none sticky top-0 h-screen overflow-y-auto' style={{ background: CARAMELO }}><Marca /><Menu /></aside>}
         {menu && <div className='fixed inset-0 z-40 md:hidden' style={{ background: 'rgba(0,0,0,.45)' }} onClick={() => setMenu(false)}><aside className='w-64 h-full overflow-y-auto' style={{ background: CARAMELO }} onClick={e => e.stopPropagation()}><Marca /><Menu /></aside></div>}
@@ -125,6 +144,7 @@ function Nuts() {
             <div className='flex items-center gap-2'><img src='/nuts-ardilla.jpg' alt='' style={{ width: 30, height: 40, objectFit: 'cover', borderRadius: 6 }} /><span style={{ fontWeight: 300, fontSize: 22, color: '#E7E3DF' }}>{actual?.l}</span></div>
             <button onClick={salir} className='text-xs underline w-11' style={{ color: '#F1E6D8' }}>Salir</button>
           </header>
+          {yo?.bodega && <div className='md:hidden flex justify-center py-2' style={{ background: '#7A4B28' }}><Bodega /></div>}
           <main className='max-w-6xl mx-auto p-4 pb-28'>
             {error && <p className='rounded-xl p-3 mb-4 text-sm' style={{ background: '#FDECEC', color: '#9B1C1C' }}>{error}</p>}
             <h1 className='hidden md:block text-2xl font-bold mb-4'>{actual?.i} {actual?.l}</h1>

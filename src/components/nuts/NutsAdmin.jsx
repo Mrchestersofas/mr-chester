@@ -79,10 +79,12 @@ export default function NutsAdmin({ datos, rpc, seccion }) {
       <Lista titulo='Nueces' nuevo={() => setEdit({ tipo: 'nuez', item: { nombre: '', caja_kg: 12.5, nuez_g: 550, azucar_g: 450, canela_g: 8, activo: true } })}
         filas={datos.nueces.map(n => ({ k: n.id, t: n.nombre, s: `Caja de ${n.caja_kg} kg · batch: ${n.nuez_g} g + ${n.azucar_g} g azúcar + ${n.canela_g} g canela`, off: !n.activo, onClick: () => setEdit({ tipo: 'nuez', item: n }) }))} />
       <Lista titulo='Usuarios' nuevo={() => setEdit({ tipo: 'usuario', item: { nombre: '', usuario: '', rol: 'tienda', activo: true } })}
-        filas={datos.usuarios.map(u => ({ k: u.id, t: u.nombre, s: `${u.usuario} · ${{ admin: 'Administrador', produccion: 'Producción', tienda: 'Tienda', vendedora: 'Vendedora (feria)' }[u.rol]}`, off: !u.activo, onClick: () => setEdit({ tipo: 'usuario', item: u }) }))} />
+        filas={datos.usuarios.map(u => ({ k: u.id, t: u.nombre, s: `${u.usuario} · ${{ admin: 'Administrador', produccion: 'Producción', tienda: 'Tienda', vendedora: 'Vendedora (feria)' }[u.rol]} · 📍 ${(datos.bodegas || []).find(b => b.id === u.bodega_id)?.nombre || '—'}`, off: !u.activo, onClick: () => setEdit({ tipo: 'usuario', item: u }) }))} />
+      <Lista titulo='Bodegas' nuevo={() => setEdit({ tipo: 'bodega', item: { nombre: '', bandeja: false, activa: true } })}
+        filas={(datos.bodegas || []).map(b => ({ k: b.id, t: '📍 ' + b.nombre, s: b.bandeja ? 'Produce y arma (tiene bandejas)' : 'Solo vende producto listo', off: !b.activa, onClick: () => setEdit({ tipo: 'bodega', item: b }) }))} />
       </>}
 
-      {edit && <Editar e={edit} nueces={datos.nueces.filter(n => n.activo)} rpc={rpc} cerrar={() => setEdit(null)} />}
+      {edit && <Editar e={edit} nueces={datos.nueces.filter(n => n.activo)} bodegas={(datos.bodegas || []).filter(b => b.activa)} rpc={rpc} cerrar={() => setEdit(null)} />}
     </div>
   )
 }
@@ -103,7 +105,7 @@ function Lista({ titulo, filas, nuevo }) {
   )
 }
 
-function Editar({ e, nueces, rpc, cerrar }) {
+function Editar({ e, nueces, bodegas = [], rpc, cerrar }) {
   const [f, setF] = useState({ ...e.item, receta: { ...(e.item.receta || {}) }, pin: '' })
   const [err, setErr] = useState(null)
   const [ocupado, setOcupado] = useState(false)
@@ -117,8 +119,10 @@ function Editar({ e, nueces, rpc, cerrar }) {
         await rpc('nuts_guardar_producto', { p: { id: f.id || '', nombre: f.nombre, precio: Number(f.precio) || 0, receta, foto: f.foto || '', categoria: f.categoria || '', activo: f.activo } })
       } else if (e.tipo === 'nuez') {
         await rpc('nuts_guardar_nuez', { p: { id: f.id || '', nombre: f.nombre, caja_kg: Number(f.caja_kg), nuez_g: Number(f.nuez_g), azucar_g: Number(f.azucar_g), canela_g: Number(f.canela_g), activo: f.activo } })
+      } else if (e.tipo === 'bodega') {
+        await rpc('nuts_guardar_bodega', { p: { id: f.id || '', nombre: f.nombre, bandeja: !!f.bandeja, activa: f.activa !== false } })
       } else {
-        await rpc('nuts_guardar_usuario', { p: { id: f.id || '', nombre: f.nombre, usuario: f.usuario, rol: f.rol, activo: f.activo, pin: f.pin } })
+        await rpc('nuts_guardar_usuario', { p: { id: f.id || '', nombre: f.nombre, usuario: f.usuario, rol: f.rol, activo: f.activo, pin: f.pin, bodega_id: f.bodega_id || '' } })
       }
       cerrar()
     } catch (er) { setErr(er.message) }
@@ -127,7 +131,7 @@ function Editar({ e, nueces, rpc, cerrar }) {
   const txt = (k, l, extra = {}) => <label className='block text-sm font-semibold'>{l}<input value={f[k] ?? ''} onChange={ev => set(k, ev.target.value)} className='w-full mt-1' style={{ fontSize: 16, padding: 10 }} {...extra} /></label>
   const num = (k, l) => txt(k, l, { type: 'number', inputMode: 'decimal', min: '0' })
   return (
-    <Modal titulo={(nuevo ? 'Nuevo ' : 'Editar ') + { producto: 'producto', nuez: 'nuez', usuario: 'usuario' }[e.tipo]} cerrar={cerrar}>
+    <Modal titulo={(nuevo ? 'Nuevo ' : 'Editar ') + { producto: 'producto', nuez: 'nuez', usuario: 'usuario', bodega: 'bodega' }[e.tipo]} cerrar={cerrar}>
       {txt('nombre', 'Nombre')}
       {e.tipo === 'producto' && <>
         {num('precio', 'Precio de venta')}
@@ -161,9 +165,16 @@ function Editar({ e, nueces, rpc, cerrar }) {
             <option value='admin'>Administrador (todo)</option>
           </select>
         </label>
+        <label className='block text-sm font-semibold'>Bodega donde trabaja
+          <select value={f.bodega_id || bodegas[0]?.id || ''} onChange={ev => set('bodega_id', ev.target.value)} className='w-full mt-1' style={{ fontSize: 16, padding: 10 }}>
+            {bodegas.map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}
+          </select>
+        </label>
         {txt('pin', nuevo ? 'PIN (mínimo 4 números)' : 'PIN nuevo (déjalo vacío para no cambiarlo)', { type: 'password', inputMode: 'numeric' })}
       </>}
-      {!nuevo && <label className='flex items-center gap-2 text-sm'><input type='checkbox' checked={f.activo !== false} onChange={ev => set('activo', ev.target.checked)} /> Activo</label>}
+      {e.tipo === 'bodega' && <label className='flex items-center gap-2 text-sm'><input type='checkbox' checked={!!f.bandeja} onChange={ev => set('bandeja', ev.target.checked)} /> Aquí se produce y se arma (tiene bandejas)</label>}
+      {!nuevo && e.tipo !== 'bodega' && <label className='flex items-center gap-2 text-sm'><input type='checkbox' checked={f.activo !== false} onChange={ev => set('activo', ev.target.checked)} /> Activo</label>}
+      {!nuevo && e.tipo === 'bodega' && <label className='flex items-center gap-2 text-sm'><input type='checkbox' checked={f.activa !== false} onChange={ev => set('activa', ev.target.checked)} /> Activa (desmárcala cuando se cierre, como el Retiro)</label>}
       {err && <p className='text-sm' style={{ color: '#9B1C1C' }}>{err}</p>}
       <button disabled={ocupado} onClick={guardar} className='w-full rounded-xl py-3 font-bold text-white disabled:opacity-40' style={{ background: CARAMELO }}>Guardar</button>
     </Modal>
@@ -171,15 +182,49 @@ function Editar({ e, nueces, rpc, cerrar }) {
 }
 
 function Inventario({ datos, nombreNuez, rpc }) {
-  const listos = datos.productos.filter(p => p.stock > 0)
+  const yo = datos.yo || {}
   const [contar, setContar] = useState(false)
-  const puede = ['tienda', 'admin'].includes(datos.yo?.rol)
+  const [trasladar, setTrasladar] = useState(false)
+  const bodegas = (datos.bodegas || []).filter(b => b.activa)
+  const nomB = id => bodegas.find(b => b.id === id)?.nombre || (datos.bodegas || []).find(b => b.id === id)?.nombre || '—'
+  const sb = datos.stock_bodegas || {}
+  const verTodas = yo.rol !== 'vendedora'
+  const conStock = datos.productos.filter(p => verTodas ? Object.values(sb).some(m => Number(m[p.id] || 0) !== 0) : Number(p.stock) !== 0)
   return (
     <>
-      {puede && <button onClick={() => setContar(true)} className='w-full rounded-2xl py-4 font-bold text-white shadow-sm' style={{ background: CARAMELO }}>📝 Contar inventario</button>}
+      <div className='rounded-2xl p-4 shadow-sm text-white' style={{ background: CARAMELO }}>
+        <div className='text-xs opacity-80'>Estás en</div>
+        <div className='text-2xl font-bold'>📍 {yo.bodega}</div>
+        <div className='grid grid-cols-2 gap-2 mt-3'>
+          {yo.rol !== 'produccion' && <button onClick={() => setContar(true)} className='rounded-xl py-3 font-bold' style={{ background: '#fff', color: CARAMELO }}>📝 Contar</button>}
+          <button onClick={() => setTrasladar(true)} className='rounded-xl py-3 font-bold' style={{ background: '#F1E6D8', color: CARAMELO }}>🚚 Trasladar</button>
+        </div>
+      </div>
       {contar && <Conteo datos={datos} rpc={rpc} cerrar={() => setContar(false)} />}
-      <section className='bg-white rounded-2xl p-4 shadow-sm space-y-3'>
-        <h2 className='font-bold text-lg'>Por nuez</h2>
+      {trasladar && <Traslado datos={datos} rpc={rpc} cerrar={() => setTrasladar(false)} />}
+
+      <section className='bg-white rounded-2xl p-4 shadow-sm space-y-2'>
+        <h2 className='font-bold text-lg'>Producto listo {verTodas ? 'por bodega' : 'en ' + yo.bodega}</h2>
+        {conStock.length === 0 ? <p className='text-sm text-gray-500'>No hay unidades armadas guardadas.</p> : verTodas ? (
+          <div className='overflow-x-auto -mx-1'>
+            <table className='w-full text-sm'>
+              <thead><tr className='text-left text-xs text-gray-500'><th className='py-1 px-1'>Producto</th>{bodegas.map(b => <th key={b.id} className='py-1 px-1 text-center' style={b.id === yo.bodega_id ? { color: CARAMELO } : null}>{b.nombre}</th>)}<th className='py-1 px-1 text-center'>Total</th></tr></thead>
+              <tbody>{conStock.map(p => (
+                <tr key={p.id} className='border-t'>
+                  <td className='py-2 px-1'>{p.nombre}</td>
+                  {bodegas.map(b => { const n = Number(sb[b.id]?.[p.id] || 0); return <td key={b.id} className='py-2 px-1 text-center font-bold' style={{ color: n < 0 ? '#9B1C1C' : n === 0 ? '#C9BBA8' : undefined }}>{n}</td> })}
+                  <td className='py-2 px-1 text-center font-bold'>{p.stock_total}</td>
+                </tr>))}</tbody>
+            </table>
+          </div>
+        ) : conStock.map(p => (
+          <div key={p.id} className='flex items-center gap-3 border-b py-2'>{p.foto && <img src={p.foto} alt='' className='w-10 h-10 rounded-lg' style={{ objectFit: 'cover' }} />}<span className='flex-1'>{p.nombre}</span><b style={{ color: p.stock < 0 ? '#9B1C1C' : undefined }}>{p.stock}</b></div>
+        ))}
+        {conStock.some(p => verTodas ? Object.values(sb).some(m => Number(m[p.id] || 0) < 0) : p.stock < 0) && <p className='text-xs' style={{ color: '#9B1C1C' }}>En rojo: se vendió más de lo que había en el sistema. Haz un conteo en esa bodega para corregirlo.</p>}
+      </section>
+
+      {yo.bodega_bandeja && yo.rol !== 'vendedora' && <section className='bg-white rounded-2xl p-4 shadow-sm space-y-3'>
+        <h2 className='font-bold text-lg'>Por nuez <span className='text-xs font-normal text-gray-500'>(producción)</span></h2>
         <div className='grid gap-3' style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
           {datos.nueces.filter(n => n.activo).map(n => {
             const bandeja = datos.lotes.filter(l => l.nuez_id === n.id).reduce((a, l) => a + Number(l.restante), 0)
@@ -195,13 +240,71 @@ function Inventario({ datos, nombreNuez, rpc }) {
             )
           })}
         </div>
-      </section>
+      </section>}
+
       <section className='bg-white rounded-2xl p-4 shadow-sm space-y-2'>
-        <h2 className='font-bold text-lg'>Productos ya armados</h2>
-        {listos.length === 0 ? <p className='text-sm text-gray-500'>No hay unidades armadas guardadas.</p> : listos.map(p => (
-          <div key={p.id} className='flex items-center gap-3 border-b py-2'>{p.foto && <img src={p.foto} alt='' className='w-10 h-10 rounded-lg' style={{ objectFit: 'cover' }} />}<span className='flex-1'>{p.nombre}</span><b>{p.stock}</b></div>
+        <h2 className='font-bold text-lg'>🚚 Últimos traslados</h2>
+        {(datos.traslados || []).length === 0 ? <p className='text-sm text-gray-500'>Todavía no hay traslados.</p> : datos.traslados.map((t, i) => (
+          <div key={i} className='rounded-xl p-3 text-sm' style={{ background: '#FAF8F5' }}>
+            <div className='font-semibold'>{nomB(t.de)} → {nomB(t.a)}</div>
+            <div className='text-xs text-gray-600'>{t.items.map(x => `${x.cant} ${x.nombre}`).join(' · ')}</div>
+            <div className='text-[11px] text-gray-400'>{t.usuario} · {fecha(t.fecha)}{t.nota ? ' · ' + t.nota : ''}</div>
+          </div>
         ))}
       </section>
     </>
+  )
+}
+
+function Traslado({ datos, rpc, cerrar }) {
+  const yo = datos.yo || {}
+  const bodegas = (datos.bodegas || []).filter(b => b.activa)
+  const [de, setDe] = useState(yo.bodega_id)
+  const [a, setA] = useState((bodegas.find(b => b.id !== yo.bodega_id && !(yo.bodega_bandeja && b.bandeja)) || bodegas.find(b => b.id !== yo.bodega_id))?.id || '')
+  const [cant, setCant] = useState({})
+  const [nota, setNota] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [err, setErr] = useState(null)
+  const [hecho, setHecho] = useState(null)
+  const hay = id => Number((datos.stock_bodegas || {})[de]?.[id] ?? (de === yo.bodega_id ? datos.productos.find(p => p.id === id)?.stock : 0) ?? 0)
+  const productos = datos.productos.filter(p => p.activo)
+  const total = Object.values(cant).reduce((s, v) => s + (Number(v) || 0), 0)
+  const nom = id => bodegas.find(b => b.id === id)?.nombre
+  async function enviar() {
+    setOcupado(true); setErr(null)
+    try {
+      const items = Object.fromEntries(Object.entries(cant).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, Number(v)]))
+      await rpc('nuts_traslado', { p_de: de, p_a: a, p_items: items, p_nota: nota })
+      setHecho(total)
+    } catch (e) { setErr(e.message) }
+    setOcupado(false)
+  }
+  const sel = (v, on, excluir) => (
+    <select value={v} onChange={e => on(e.target.value)} className='w-full mt-1' style={{ fontSize: 16, padding: 10 }}>
+      {bodegas.filter(b => b.id !== excluir).map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}
+    </select>)
+  if (hecho) return (
+    <Modal titulo='🚚 Traslado listo' cerrar={cerrar}>
+      <p className='rounded-xl p-3' style={{ background: '#EAF5EE', color: '#1F6B3F' }}>Se pasaron <b>{hecho}</b> unidades de <b>{nom(de)}</b> a <b>{nom(a)}</b>.</p>
+      <button onClick={cerrar} className='w-full rounded-xl py-3 font-bold text-white' style={{ background: CARAMELO }}>Listo</button>
+    </Modal>)
+  return (
+    <Modal titulo='🚚 Trasladar producto' cerrar={cerrar}>
+      <div className='grid grid-cols-2 gap-2'>
+        <label className='text-sm font-semibold'>Sale de{sel(de, v => { setDe(v); if (v === a) setA(bodegas.find(b => b.id !== v)?.id || '') })}</label>
+        <label className='text-sm font-semibold'>Llega a{sel(a, setA, de)}</label>
+      </div>
+      <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#EADFCF' }}>
+        <div className='text-sm font-bold'>¿Cuántas unidades de cada uno?</div>
+        {productos.map(p => (
+          <label key={p.id} className='flex items-center gap-3 text-sm'>
+            <span className='flex-1'>{p.nombre}<span className='block text-[11px] text-gray-500'>Hay {hay(p.id)} en {nom(de)}</span></span>
+            <input type='number' min='0' inputMode='numeric' value={cant[p.id] ?? ''} placeholder='0' onChange={e => setCant(o => ({ ...o, [p.id]: e.target.value }))} className='w-20' style={{ fontSize: 16, padding: 8 }} />
+          </label>))}
+      </div>
+      <label className='block text-sm font-semibold'>Nota (opcional)<input value={nota} onChange={e => setNota(e.target.value)} placeholder='Ej: lo llevó Mónica en la mañana' className='w-full mt-1' style={{ fontSize: 16, padding: 10 }} /></label>
+      {err && <p className='text-sm' style={{ color: '#9B1C1C' }}>{err}</p>}
+      <button disabled={ocupado || !total || !a || a === de} onClick={enviar} className='w-full rounded-xl py-3 font-bold text-white disabled:opacity-40' style={{ background: CARAMELO }}>Trasladar {total || ''} unidades</button>
+    </Modal>
   )
 }

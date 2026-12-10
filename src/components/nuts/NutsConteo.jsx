@@ -6,7 +6,8 @@ import { CARAMELO, gramos, colorNuez, Modal } from '@/lib/nuts'
    Lo que se deja en blanco no cambia. "Bandeja que no está en el sistema" crea una bandeja nueva con esos gramos. */
 
 export default function Conteo({ datos, rpc, cerrar }) {
-  const nueces = datos.nueces.filter(n => n.activo)
+  const produce = datos.yo?.bodega_bandeja && datos.yo?.rol !== 'vendedora'
+  const nueces = produce ? datos.nueces.filter(n => n.activo) : []
   const productos = datos.productos.filter(p => p.activo && Object.keys(p.receta || {}).length)
   const [nz, setNz] = useState({})
   const [pr, setPr] = useState({})
@@ -35,7 +36,7 @@ export default function Conteo({ datos, rpc, cerrar }) {
   if (hecho) return (
     <Modal titulo='📝 Conteo guardado' cerrar={cerrar}>
       {hecho.length === 0 ? <p className='rounded-xl p-3' style={{ background: '#EAF5EE', color: '#1F6B3F' }}>Todo coincidía con el sistema. No hubo cambios.</p> : <>
-        <p className='text-sm text-gray-600'>Quedó así (a Joseph le llegó el aviso):</p>
+        <p className='text-sm text-gray-600'>Quedó así en {datos.yo?.bodega} (a Joseph le llegó el aviso):</p>
         <ul className='rounded-xl p-3 space-y-1 text-sm' style={{ background: '#FBF4EA' }}>{hecho.map((c, i) => <li key={i}>✓ {c}</li>)}</ul>
       </>}
       <button onClick={cerrar} className='w-full rounded-xl py-3 font-bold text-white' style={{ background: CARAMELO }}>Listo</button>
@@ -43,8 +44,8 @@ export default function Conteo({ datos, rpc, cerrar }) {
   )
 
   return (
-    <Modal titulo='📝 Contar inventario' cerrar={cerrar}>
-      <p className='text-sm text-gray-600'>Cuenta lo que hay de verdad y escríbelo. Lo que dejes en blanco no cambia. En gris ves lo que dice el sistema.</p>
+    <Modal titulo={'📝 Contar · ' + (datos.yo?.bodega || '')} cerrar={cerrar}>
+      <p className='text-sm text-gray-600'>Cuenta lo que hay de verdad <b>en {datos.yo?.bodega}</b> y escríbelo. Lo que dejes en blanco no cambia. En gris ves lo que dice el sistema.</p>
       {nueces.map(n => {
         const abiertas = datos.lotes.filter(l => l.nuez_id === n.id)
         return (
@@ -65,7 +66,7 @@ export default function Conteo({ datos, rpc, cerrar }) {
         )
       })}
       {productos.length > 0 && <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#EADFCF' }}>
-        <div className='font-bold'>Productos ya armados (tarros, bolsas)</div>
+        <div className='font-bold'>Productos listos en {datos.yo?.bodega} (tarros, bolsas)</div>
         {productos.map(p => (
           <label key={p.id} className='flex items-center gap-3 text-sm'><span className='flex-1'>{p.nombre}</span>
             <input type='number' min='0' inputMode='numeric' value={pr[p.id] ?? ''} placeholder={String(p.stock || 0)} onChange={e => setPr(o => ({ ...o, [p.id]: e.target.value }))} className='w-24' style={{ fontSize: 16, padding: 8 }} />

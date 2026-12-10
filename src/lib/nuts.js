@@ -23,6 +23,8 @@ const ERRORES = {
   cot_descuento: 'El descuento no puede ser mayor al subtotal.',
   cot_no: 'No encontré esa cotización.',
   cot_vendida: 'Esa cotización ya se cobró.',
+  bodega: 'Revisa las bodegas (de dónde sale y a dónde va).',
+  bodega_armar: 'En esta bodega no se arma (no tiene bandejas). Arma en la Tienda 116 o en Producción y trasládalo.',
 }
 export function mensaje(e) {
   const m = String(e?.message || e || '')
