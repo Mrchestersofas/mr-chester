@@ -41,16 +41,16 @@ const esNominaGlobal = p => /^nómina quincenal/i.test(p.concepto || '')
  * d = { pagos, movs, provs, compras, emps, nomPagos }
  * Cada item: { key, fecha, tipo: 'pago' | 'compra' | 'nomina', concepto, detalle, valor, hecho, hechoTexto, p, per, emp }
  */
-export function agenda(d, desde, hasta) {
+export function agenda(d, desde, hasta, opts = {}) {
   const items = []
   const porEmpleado = nominaPorEmpleado(d.emps)
 
   // 1. Pagos fijos (arriendos, servicios, contador…)
-  for (const p of (d.pagos || []).filter(p => p.activo && p.ambito === 'empresa')) {
+  for (const p of (d.pagos || []).filter(p => p.activo && (p.ambito === 'empresa' || (opts.personal && p.ambito === 'personal')))) {
     if (porEmpleado && esNominaGlobal(p)) continue
     for (const per of ocurrencias(p, desde, hasta)) {
       const mv = (d.movs || []).find(m => m.pago_id === p.id && m.periodo === per)
-      items.push({ key: 'p' + p.id + per, fecha: per, tipo: 'pago', concepto: p.concepto, detalle: [p.categoria, p.medio, p.estimado ? 'aprox.' : ''].filter(Boolean).join(' · '), valor: Number(p.valor) || 0, hecho: !!mv, hechoTexto: mv ? `pagado ${pesos(mv.valor)}` : '', p, per, mv })
+      items.push({ key: 'p' + p.id + per, fecha: per, tipo: p.ambito === 'personal' ? 'personal' : 'pago', concepto: p.concepto, detalle: [p.categoria, p.medio, p.estimado ? 'aprox.' : ''].filter(Boolean).join(' · '), valor: Number(p.valor) || 0, hecho: !!mv, hechoTexto: mv ? `pagado ${pesos(mv.valor)}` : '', p, per, mv })
     }
   }
 
@@ -79,11 +79,18 @@ export function agenda(d, desde, hasta) {
     }
   }
 
-  const orden = { nomina: 0, pago: 1, compra: 2 }
+  const orden = { nomina: 0, pago: 1, compra: 2, personal: 3 }
   return items.sort((a, b) => a.fecha.localeCompare(b.fecha) || orden[a.tipo] - orden[b.tipo] || a.concepto.localeCompare(b.concepto))
 }
 
-export const ICONO = { pago: '🏠', compra: '🛒', nomina: '👷' }
+export const ICONO = { pago: '🏢', compra: '🛒', nomina: '👷', personal: '🏠' }
+
+// Secciones para el correo de Mónica: materia prima, gastos de la empresa (fijos + nómina) y personales
+export const SECCIONES = [
+  { k: 'materia', t: 'MATERIA PRIMA', i: '🛒', tipos: ['compra'] },
+  { k: 'empresa', t: 'GASTOS DE LA EMPRESA', i: '🏢', tipos: ['pago', 'nomina'] },
+  { k: 'personal', t: 'PERSONALES', i: '🏠', tipos: ['personal'] },
+]
 
 /** Texto para mandar por WhatsApp */
 export function textoWhatsApp(items, titulo) {

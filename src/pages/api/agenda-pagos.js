@@ -1,10 +1,11 @@
 // Archivo: src/pages/api/agenda-pagos.js
-// Cron: todos los días 9:05 a. m. Colombia (14:05 UTC). Correo a Mónica con los pagos de la empresa
-// programados para hoy (nómina, arriendos y fijos, compras de materia prima) y lo vencido sin pagar.
-// Los lunes manda además la programación de toda la semana.
+// Cron: todos los días 9:05 a. m. Colombia (14:05 UTC). Correo a Mónica con los pagos de hoy separados
+// en tres secciones: 🛒 materia prima (compras a proveedores), 🏢 gastos de la empresa (arriendos,
+// servicios, nómina…) y 🏠 personales (casa, colegio…), más lo vencido sin pagar.
+// Los lunes manda además la programación de toda la semana, también por secciones.
 import { createClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
-import { agenda, pesos, hoyISO, sumar, diaDe, fechaTexto, ICONO } from '@/lib/agendaPagos'
+import { agenda, pesos, hoyISO, sumar, diaDe, fechaTexto, ICONO, SECCIONES } from '@/lib/agendaPagos'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
 const resend = new Resend(process.env.RESEND_API_KEY)
@@ -39,7 +40,28 @@ function plantilla(franja, cuerpo) {
 
 const tabla = xs => `<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:6px;">${xs.map(x => `
   <tr><td style="${td}">${ICONO[x.tipo]} <b>${esc(x.concepto)}</b><br><span style="color:#888;font-size:12px;">${esc(x.detalle)}</span></td>
-  <td style="${td}text-align:right;font-weight:700;white-space:nowrap;vertical-align:top;">${pesos(x.valor)}</td></tr>`).join('')}</table>`
+  <td style="${td}text-align:right;font-weight:700;white-space:nowrap;vertical-align:top;">${x.valor ? pesos(x.valor) : '<span style="color:#b45309;font-weight:400;">por definir</span>'}</td></tr>`).join('')}</table>`
+const suma = xs => xs.reduce((s, x) => s + x.valor, 0)
+const subtitulo = (t, v) => `<p style="margin:16px 0 4px;font-size:13px;font-weight:700;display:flex;justify-content:space-between;"><span>${t}</span><span>${v}</span></p>`
+// Una caja de resumen con el total de cada sección
+const resumen = xs => `<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr>${SECCIONES.map(sc => {
+  const v = suma(xs.filter(x => sc.tipos.includes(x.tipo)))
+  return `<td style="padding:10px;background:#faf7f0;border:1px solid #f0ebe0;border-radius:8px;text-align:center;width:33%;"><div style="font-size:18px;">${sc.i}</div><div style="font-size:10px;letter-spacing:1px;color:#888;font-weight:700;">${sc.t}</div><div style="font-size:15px;font-weight:700;margin-top:4px;">${pesos(v)}</div></td>`
+}).join('<td style="width:6px"></td>')}</tr></table>`
+// Lista separada por secciones (dentro de cada sección, por día si son varios días)
+function porSecciones(xs, conDias) {
+  return SECCIONES.map(sc => {
+    const ys = xs.filter(x => sc.tipos.includes(x.tipo))
+    if (!ys.length) return ''
+    let html = titulo(`${sc.i} ${sc.t} · ${pesos(suma(ys))}`)
+    if (!conDias) return html + tabla(ys) + '<div style="height:16px"></div>'
+    for (const f of [...new Set(ys.map(x => x.fecha))]) {
+      const zs = ys.filter(x => x.fecha === f)
+      html += subtitulo(may(fechaTexto(f)), pesos(suma(zs))) + tabla(zs)
+    }
+    return html + '<div style="height:16px"></div>'
+  }).join('')
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).end()
@@ -51,25 +73,20 @@ export default async function handler(req, res) {
   const { data, error } = await supabase.rpc('fin_agenda_datos', { p_secreto: process.env.PUSH_SECRET, p_desde: sumar(hoy, -20), p_hasta: sumar(hoy, 6) })
   if (error) return res.status(500).json({ ok: false, error: error.message })
 
-  const todo = agenda(data, sumar(hoy, -20), sumar(hoy, 6))
+  const todo = agenda(data, sumar(hoy, -20), sumar(hoy, 6), { personal: true })
   const deHoy = todo.filter(x => x.fecha === hoy && !x.hecho)
-  const vencidos = todo.filter(x => x.fecha < hoy && !x.hecho && x.tipo !== 'compra')
-  const totalHoy = deHoy.reduce((s, x) => s + x.valor, 0)
+  const vencidos = todo.filter(x => x.fecha < hoy && !x.hecho && x.tipo !== 'compra' && x.tipo !== 'personal')
+  const totalHoy = suma(deHoy)
 
-  let cuerpo =
-    titulo(`📅 PAGOS DE HOY · ${fechaTexto(hoy).toUpperCase()}`) +
-    (deHoy.length ? tabla(deHoy) + totalBox('A PAGAR HOY', pesos(totalHoy)) : `<p style="color:#16a34a;font-size:14px;margin:0 0 26px;">Hoy no hay pagos programados. ✅</p>`)
-  if (vencidos.length) cuerpo += titulo('⚠️ VENCIDOS SIN REGISTRAR') + tabla(vencidos) + totalBox('VENCIDO', pesos(vencidos.reduce((s, x) => s + x.valor, 0)))
+  let cuerpo = titulo(`📅 PAGOS DE HOY · ${fechaTexto(hoy).toUpperCase()}`)
+  if (deHoy.length) cuerpo += resumen(deHoy) + porSecciones(deHoy, false) + totalBox('TOTAL A PAGAR HOY', pesos(totalHoy))
+  else cuerpo += `<p style="color:#16a34a;font-size:14px;margin:0 0 26px;">Hoy no hay pagos programados. ✅</p>`
+  if (vencidos.length) cuerpo += titulo('⚠️ VENCIDOS SIN REGISTRAR') + tabla(vencidos) + totalBox('VENCIDO', pesos(suma(vencidos)))
 
   if (esLunes) {
     const semana = todo.filter(x => x.fecha >= hoy && x.fecha <= sumar(hoy, 6) && !x.hecho)
-    const dias = [...new Set(semana.map(x => x.fecha))]
-    cuerpo += titulo('🗓️ PROGRAMACIÓN DE LA SEMANA') +
-      (dias.length ? dias.map(f => {
-        const xs = semana.filter(x => x.fecha === f)
-        return `<p style="margin:14px 0 4px;font-size:13px;font-weight:700;">${may(fechaTexto(f))} · ${pesos(xs.reduce((s, x) => s + x.valor, 0))}</p>` + tabla(xs)
-      }).join('') : '<p style="color:#888;font-size:14px;">Sin pagos esta semana.</p>') +
-      '<div style="height:14px"></div>' + totalBox('TOTAL DE LA SEMANA', pesos(semana.reduce((s, x) => s + x.valor, 0)))
+    cuerpo += '<div style="height:10px"></div>' + titulo(`🗓️ PROGRAMACIÓN DE LA SEMANA · ${fechaTexto(hoy)} al ${fechaTexto(sumar(hoy, 6))}`.toUpperCase()) +
+      (semana.length ? resumen(semana) + porSecciones(semana, true) + totalBox('TOTAL DE LA SEMANA', pesos(suma(semana))) : '<p style="color:#888;font-size:14px;">Sin pagos esta semana.</p>')
   }
 
   const r = await resend.emails.send({
