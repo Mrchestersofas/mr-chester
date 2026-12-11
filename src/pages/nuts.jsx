@@ -17,10 +17,10 @@ import { CARAMELO, mensaje } from '@/lib/nuts'
 const MODULOS = [
   { k: 'pos', l: 'POS', i: '🛒', roles: ['tienda', 'vendedora', 'admin'] },
   { k: 'cotizaciones', l: 'Cotizaciones', i: '📝', roles: ['tienda', 'admin'] },
-  { k: 'bandejas', l: 'Bandejas', i: '🥜', roles: ['tienda', 'admin'] },
-  { k: 'produccion', l: 'Producción', i: '🔥', roles: ['tienda', 'produccion', 'admin'] },
-  { k: 'planear', l: 'Planear', i: '📅', roles: ['produccion', 'admin'] },
-  { k: 'compras', l: 'Compras', i: '📦', roles: ['tienda', 'produccion', 'admin'] },
+  { k: 'bandejas', l: 'Bandejas', i: '🥜', roles: ['tienda', 'admin'], prod: true },
+  { k: 'produccion', l: 'Producción', i: '🔥', roles: ['tienda', 'produccion', 'admin'], prod: true },
+  { k: 'planear', l: 'Planear', i: '📅', roles: ['produccion', 'admin'], prod: true },
+  { k: 'compras', l: 'Compras', i: '📦', roles: ['tienda', 'produccion', 'admin'], prod: true },
   { k: 'inventario', l: 'Inventario', i: '📋', roles: ['tienda', 'produccion', 'vendedora', 'admin'] },
   { k: 'ventas', l: 'Ventas', i: '📊', roles: ['admin'] },
   { k: 'control', l: 'Control', i: '🔍', roles: ['admin'] },
@@ -81,7 +81,8 @@ function Nuts() {
   }
 
   const yo = datos?.yo
-  const mods = yo ? MODULOS.filter(m => m.roles.includes(yo.rol)) : []
+  // Modo simple (feria): solo producto terminado. Se esconden bandejas, producción, planear y compras (el admin los sigue viendo).
+  const mods = yo ? MODULOS.filter(m => m.roles.includes(yo.rol) && !(yo.simple && m.prod && yo.rol !== 'admin')) : []
   const actual = mods.find(m => m.k === vista) || mods[0]
   const ir = k => { setVista(k); setMenu(false) }
   const props = { datos, rpc }

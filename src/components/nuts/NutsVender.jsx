@@ -100,7 +100,9 @@ export default function NutsVender({ datos, rpc }) {
                 <div className='font-bold leading-tight'>{titulo}</div>
                 {pres && <div className='text-xs text-gray-500'>{pres}</div>}
                 <div className='text-base font-bold mt-auto pt-1' style={{ color: CARAMELO }}>{pesos(p.precio)}</div>
-                {p.stock > 0 && <div className='text-[11px]' style={{ color: '#2F7A4C' }}>{p.stock} listos</div>}
+                {datos.yo?.simple
+                  ? <div className='text-[11px] font-semibold' style={{ color: p.stock > 0 ? '#2F7A4C' : '#9B1C1C' }}>{p.stock > 0 ? `${p.stock} en bodega` : 'Sin inventario'}</div>
+                  : p.stock > 0 && <div className='text-[11px]' style={{ color: '#2F7A4C' }}>{p.stock} listos</div>}
               </div>
               {carrito[p.id] > 0 && <span className='absolute top-2 right-2 rounded-full text-base font-bold text-white w-9 h-9 flex items-center justify-center shadow' style={{ background: CARAMELO }}>{carrito[p.id]}</span>}
             </button>

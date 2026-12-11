@@ -6,9 +6,10 @@ import { CARAMELO, gramos, colorNuez, Modal } from '@/lib/nuts'
    Lo que se deja en blanco no cambia. "Bandeja que no está en el sistema" crea una bandeja nueva con esos gramos. */
 
 export default function Conteo({ datos, rpc, cerrar }) {
-  const produce = datos.yo?.bodega_bandeja && datos.yo?.rol !== 'vendedora'
+  const simple = !!datos.yo?.simple
+  const produce = datos.yo?.bodega_bandeja && datos.yo?.rol !== 'vendedora' && !simple
   const nueces = produce ? datos.nueces.filter(n => n.activo) : []
-  const productos = datos.productos.filter(p => p.activo && Object.keys(p.receta || {}).length)
+  const productos = datos.productos.filter(p => p.activo)
   const [nz, setNz] = useState({})
   const [pr, setPr] = useState({})
   const [ocupado, setOcupado] = useState(false)
@@ -45,7 +46,7 @@ export default function Conteo({ datos, rpc, cerrar }) {
 
   return (
     <Modal titulo={'📝 Contar · ' + (datos.yo?.bodega || '')} cerrar={cerrar}>
-      <p className='text-sm text-gray-600'>Cuenta lo que hay de verdad <b>en {datos.yo?.bodega}</b> y escríbelo. Lo que dejes en blanco no cambia. En gris ves lo que dice el sistema.</p>
+      <p className='text-sm text-gray-600'>Cuenta {simple ? <b>los frascos y cajas</b> : 'lo que hay de verdad'} <b>en {datos.yo?.bodega}</b> y escribe cuántos hay. Lo que dejes en blanco no cambia. En gris ves lo que dice el sistema.</p>
       {nueces.map(n => {
         const abiertas = datos.lotes.filter(l => l.nuez_id === n.id)
         return (
@@ -66,9 +67,11 @@ export default function Conteo({ datos, rpc, cerrar }) {
         )
       })}
       {productos.length > 0 && <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#EADFCF' }}>
-        <div className='font-bold'>Productos listos en {datos.yo?.bodega} (tarros, bolsas)</div>
+        <div className='font-bold'>{simple ? '📦 Producto terminado' : 'Productos listos'} en {datos.yo?.bodega} (frascos, tarros, cajas)</div>
         {productos.map(p => (
-          <label key={p.id} className='flex items-center gap-3 text-sm'><span className='flex-1'>{p.nombre}</span>
+          <label key={p.id} className='flex items-center gap-3 text-sm'>
+            {p.foto ? <img src={p.foto} alt='' className='w-10 h-10 rounded-lg flex-none' style={{ objectFit: 'cover' }} /> : <span className='w-10 h-10 rounded-lg flex-none flex items-center justify-center' style={{ background: '#F6EFE6' }}>🥜</span>}
+            <span className='flex-1'>{p.nombre}</span>
             <input type='number' min='0' inputMode='numeric' value={pr[p.id] ?? ''} placeholder={String(p.stock || 0)} onChange={e => setPr(o => ({ ...o, [p.id]: e.target.value }))} className='w-24' style={{ fontSize: 16, padding: 8 }} />
           </label>
         ))}

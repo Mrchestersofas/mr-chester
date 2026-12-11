@@ -74,6 +74,7 @@ export default function NutsAdmin({ datos, rpc, seccion }) {
       </section>}
 
       {seccion === 'ajustes' && <>
+      <ModoSimple datos={datos} rpc={rpc} />
       <Lista titulo='Productos' nuevo={() => setEdit({ tipo: 'producto', item: { nombre: '', precio: '', receta: {}, activo: true } })}
         filas={datos.productos.map(p => ({ k: p.id, foto: p.foto, t: p.nombre, s: `${pesos(p.precio)} · ${Object.entries(p.receta || {}).map(([id, g]) => `${g} g ${nombreNuez(id).toLowerCase()}`).join(' + ') || 'sin receta'}${p.stock ? ` · ${p.stock} listos` : ''}`, off: !p.activo, onClick: () => setEdit({ tipo: 'producto', item: p }) }))} />
       <Lista titulo='Nueces' nuevo={() => setEdit({ tipo: 'nuez', item: { nombre: '', caja_kg: 12.5, nuez_g: 550, azucar_g: 450, canela_g: 8, activo: true } })}
@@ -86,6 +87,34 @@ export default function NutsAdmin({ datos, rpc, seccion }) {
 
       {edit && <Editar e={edit} nueces={datos.nueces.filter(n => n.activo)} bodegas={(datos.bodegas || []).filter(b => b.activa)} rpc={rpc} cerrar={() => setEdit(null)} />}
     </div>
+  )
+}
+
+// Interruptor del modo simple: mientras está prendido, el POS descuenta solo del producto terminado de cada bodega (nunca de bandejas)
+function ModoSimple({ datos, rpc }) {
+  const on = !!datos.yo?.simple
+  const [ocupado, setOcupado] = useState(false)
+  const [err, setErr] = useState(null)
+  async function cambiar() {
+    setOcupado(true); setErr(null)
+    try { await rpc('nuts_modo_simple', { p_on: !on }) } catch (e) { setErr(e.message) }
+    setOcupado(false)
+  }
+  return (
+    <section className='rounded-2xl p-4 shadow-sm space-y-2' style={{ background: on ? '#EAF5EE' : '#fff' }}>
+      <div className='flex items-center gap-3'>
+        <div className='flex-1'>
+          <h2 className='font-bold text-lg'>📦 Solo producto terminado {on ? '· PRENDIDO' : '· apagado'}</h2>
+          <p className='text-sm text-gray-600'>{on
+            ? 'El inventario es solo de frascos y cajas. Cada venta descuenta del producto terminado de la bodega. Bandejas, producción y compras están escondidas para el equipo.'
+            : 'El POS usa bandejas cuando no hay producto armado, y el equipo ve producción, bandejas y compras.'}</p>
+        </div>
+        <button disabled={ocupado} onClick={cambiar} className='rounded-full w-16 h-9 relative flex-none disabled:opacity-50' style={{ background: on ? '#2F7A4C' : '#D8CBB9' }} aria-label='Cambiar modo'>
+          <span className='absolute top-1 w-7 h-7 rounded-full bg-white shadow transition-all' style={{ left: on ? 34 : 4 }} />
+        </button>
+      </div>
+      {err && <p className='text-sm' style={{ color: '#9B1C1C' }}>{err}</p>}
+    </section>
   )
 }
 
@@ -189,7 +218,8 @@ function Inventario({ datos, nombreNuez, rpc }) {
   const nomB = id => bodegas.find(b => b.id === id)?.nombre || (datos.bodegas || []).find(b => b.id === id)?.nombre || '—'
   const sb = datos.stock_bodegas || {}
   const verTodas = yo.rol !== 'vendedora'
-  const conStock = datos.productos.filter(p => verTodas ? Object.values(sb).some(m => Number(m[p.id] || 0) !== 0) : Number(p.stock) !== 0)
+  // En modo simple se ven todos los productos activos (también los que están en 0), para saber qué falta
+  const conStock = yo.simple ? datos.productos.filter(p => p.activo) : datos.productos.filter(p => verTodas ? Object.values(sb).some(m => Number(m[p.id] || 0) !== 0) : Number(p.stock) !== 0)
   return (
     <>
       <div className='rounded-2xl p-4 shadow-sm text-white' style={{ background: CARAMELO }}>
@@ -204,7 +234,7 @@ function Inventario({ datos, nombreNuez, rpc }) {
       {trasladar && <Traslado datos={datos} rpc={rpc} cerrar={() => setTrasladar(false)} />}
 
       <section className='bg-white rounded-2xl p-4 shadow-sm space-y-2'>
-        <h2 className='font-bold text-lg'>Producto listo {verTodas ? 'por bodega' : 'en ' + yo.bodega}</h2>
+        <h2 className='font-bold text-lg'>{yo.simple ? '📦 Producto terminado' : 'Producto listo'} {verTodas ? 'por bodega' : 'en ' + yo.bodega}</h2>
         {conStock.length === 0 ? <p className='text-sm text-gray-500'>No hay unidades armadas guardadas.</p> : verTodas ? (
           <div className='overflow-x-auto -mx-1'>
             <table className='w-full text-sm'>
@@ -223,7 +253,7 @@ function Inventario({ datos, nombreNuez, rpc }) {
         {conStock.some(p => verTodas ? Object.values(sb).some(m => Number(m[p.id] || 0) < 0) : p.stock < 0) && <p className='text-xs' style={{ color: '#9B1C1C' }}>En rojo: se vendió más de lo que había en el sistema. Haz un conteo en esa bodega para corregirlo.</p>}
       </section>
 
-      {yo.bodega_bandeja && yo.rol !== 'vendedora' && <section className='bg-white rounded-2xl p-4 shadow-sm space-y-3'>
+      {yo.bodega_bandeja && yo.rol !== 'vendedora' && !yo.simple && <section className='bg-white rounded-2xl p-4 shadow-sm space-y-3'>
         <h2 className='font-bold text-lg'>Por nuez <span className='text-xs font-normal text-gray-500'>(producción)</span></h2>
         <div className='grid gap-3' style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
           {datos.nueces.filter(n => n.activo).map(n => {
