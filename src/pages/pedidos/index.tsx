@@ -547,6 +547,25 @@ function ModalEditar({ pedido, onClose, onGuardado }: { pedido: Pedido, onClose:
     return ['♛ *MR. CHESTER* ♛', '', `Hola, ${String(cl.nombre || '').trim().split(/\s+/)[0]} 👋`, '', `Te confirmamos que actualizamos los datos de tu pedido *${p.grupo || p.numero}*:`, ...lineas, '',
       cl.email ? 'También te enviamos a tu correo el comprobante actualizado.' : '', 'Si ves algo que no esté bien, escríbenos por aquí y lo corregimos. 🙌', '*Equipo Mr. Chester*'].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n')
   }
+  // Enviar (o reenviar) la confirmación original del pedido, sin editar nada
+  const [conf, setConf] = useState('')
+  async function enviarConfirmacion() {
+    if (!c.email) return
+    setConf('enviando')
+    const g = p.grupo || p.numero
+    const { data: lista } = await supabase.from('pedidos').select('*').or(`grupo.eq.${g},numero.eq.${g}`).neq('estado', 'cancelado').order('numero')
+    const items = lista && lista.length ? lista : [p]
+    const resumen = { ...items[0], numero: g, precio_venta: items.reduce((a: number, x: any) => a + Number(x.precio_venta || 0), 0), abono: items.reduce((a: number, x: any) => a + Number(x.abono || 0), 0) }
+    const { data: cli } = await supabase.from('clientes').select('*').eq('id', p.cliente_id).single()
+    try {
+      const r = await fetch('/api/enviar-confirmacion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pedido: resumen, cliente: cli, items }) })
+      const j = await r.json().catch(() => ({}))
+      const ok = !!j.cliente_ok
+      setConf(ok ? 'ok' : 'error')
+      await supabase.from('historial_estados').insert({ pedido_id: p.id, estado_anterior: p.estado, estado_nuevo: p.estado, nota: ok ? `Confirmación enviada a ${cli?.email}` : `No se pudo enviar la confirmación: ${j.error || 'sin detalle'}` })
+    } catch (e) { setConf('error') }
+  }
+
   async function reenviarCorreo() {
     setCorreo('enviando')
     const g = p.grupo || p.numero
@@ -598,6 +617,12 @@ function ModalEditar({ pedido, onClose, onGuardado }: { pedido: Pedido, onClose:
           </div>
           <button onClick={onClose} className="text-gray-400 text-2xl leading-none" aria-label="Cerrar">×</button>
         </div>
+
+        {c.email ? (
+          <button className="btn w-full justify-center" disabled={conf === 'enviando' || conf === 'ok'} onClick={enviarConfirmacion}>
+            {conf === 'enviando' ? 'Enviando…' : conf === 'ok' ? `✓ Confirmación enviada a ${c.email}` : conf === 'error' ? 'No se pudo enviar · reintentar' : '📧 Enviar confirmación del pedido por correo'}
+          </button>
+        ) : <p className="text-xs text-gray-500">El cliente no tiene correo registrado: agrégalo abajo, guarda y vuelve a abrir.</p>}
 
         <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Producto</p>
         <L t="Referencia" id="e-ref">
