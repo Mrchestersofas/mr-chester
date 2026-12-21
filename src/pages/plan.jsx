@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { hoyKey, fechaCorta } from '@/lib/tareas'
+import { hoyKey, fechaCorta, sumarDias, keyOf } from '@/lib/tareas'
 
 /* 🎯 Plan 2027: objetivos → resultados clave → iniciativas → tareas, por empresa.
    Los resultados con fuente automática se llenan solos con las ventas del ERP del mes en curso.
@@ -50,7 +50,7 @@ function semaforo(r, actual, ritmo) {
 
 export default function Plan() {
   const [emp, setEmp] = useState('chester')
-  const [vista, setVista] = useState('plan')
+  const [vista, setVista] = useState('dia')
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [modal, setModal] = useState(null)
@@ -92,17 +92,17 @@ export default function Plan() {
 
   return (
     <div className='p-4 max-w-3xl mx-auto'>
-      <div className='flex items-center justify-between mb-1'>
+      <div className='flex flex-wrap items-center justify-between gap-2 mb-1'>
         <h1 className='text-xl font-medium'>🎯 Plan 2027</h1>
         <div className='flex gap-1 text-sm'>
-          {[['plan', 'Plan'], ['revision', '📝 Revisión semanal']].map(([k, l]) => (
+          {[['dia', '📅 Día a día'], ['plan', '🎯 Plan'], ['revision', '📝 Revisión']].map(([k, l]) => (
             <button key={k} onClick={() => setVista(k)} className={`px-3 py-1.5 rounded-lg ${vista === k ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>{l}</button>
           ))}
         </div>
       </div>
       <p className='text-sm text-gray-500 mb-4'>Objetivo → resultados clave → iniciativas → tareas. Los números automáticos son del mes en curso.</p>
 
-      <div className='flex gap-1.5 overflow-x-auto pb-2 mb-3'>
+      {vista !== 'dia' && <div className='flex gap-1.5 overflow-x-auto pb-2 mb-3'>
         {EMPRESAS.map(x => {
           const rs = d ? d.r.filter(r => d.o.some(o => o.id === r.objetivo_id && o.empresa === x.key)) : []
           const rojos = d ? rs.filter(r => semaforo(r, actualDe(r), d.ritmo).color === '#dc2626').length : 0
@@ -113,10 +113,11 @@ export default function Plan() {
             </button>
           )
         })}
-      </div>
+      </div>}
 
       {error && <p className='mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700'>No se pudo cargar: {error}</p>}
-      {!d ? <p className='text-gray-500'>Cargando…</p> : vista === 'revision'
+      {!d ? <p className='text-gray-500'>Cargando…</p> : vista === 'dia' ? <DiaADia d={d} />
+        : vista === 'revision'
         ? <Revision empresa={E} revisiones={d.rv.filter(x => x.empresa === emp)} listo={cargar} />
         : (
           <div className='space-y-4'>
@@ -396,6 +397,143 @@ function Revision({ empresa, revisiones, listo }) {
         </div>
       ))}
       {!revisiones.length && <p className='text-center text-sm text-gray-500'>Todavía no hay revisiones de {empresa.nombre}.</p>}
+    </div>
+  )
+}
+
+/* ---------------- Día a día: micro tareas por día, colgadas de las iniciativas ---------------- */
+
+const DIAS_L = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+const PROY_EMP = { chester: 'chester', fabrica: 'chester', fabrica_nueva: 'chester', nuts: 'nuts', gunter: 'gunter', campus: 'campus' }
+
+function lunesDe(k) {
+  const [y, m, dd] = k.split('-').map(Number); const f = new Date(y, m - 1, dd)
+  f.setDate(f.getDate() - ((f.getDay() + 6) % 7)); return keyOf(f)
+}
+
+function DiaADia({ d }) {
+  const hoy = hoyKey()
+  const [lunes, setLunes] = useState(lunesDe(hoy))
+  const [dia, setDia] = useState(hoy)
+  const [ts, setTs] = useState(null)
+  const [texto, setTexto] = useState('')
+  const [ini, setIni] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const dias = [...Array(7)].map((_, i) => sumarDias(i, new Date(lunes + 'T12:00')))
+
+  // iniciativa → empresa (por su resultado y objetivo)
+  const empDeIni = {}
+  d.i.forEach(i => { const r = d.r.find(x => x.id === i.resultado_id); const o = r && d.o.find(x => x.id === r.objetivo_id); if (o) empDeIni[i.id] = o.empresa })
+  const iniPorId = Object.fromEntries(d.i.map(i => [i.id, i]))
+  const empDe = t => EMPRESAS.find(e => e.key === (t.iniciativa_id ? empDeIni[t.iniciativa_id] : PROY_EMP[t.proyecto]))
+
+  async function cargar() {
+    const [a, b] = await Promise.all([
+      supabase.from('mi_tareas').select('id,titulo,estado,fecha,iniciativa_id,proyecto').gte('fecha', dias[0]).lte('fecha', dias[6]).order('created_at'),
+      supabase.from('mi_tareas').select('id,titulo,estado,fecha,iniciativa_id,proyecto').eq('estado', 'pendiente').lt('fecha', hoy).order('fecha'),
+    ])
+    if (a.error || b.error) { alert('No se pudo cargar: ' + (a.error || b.error).message); setTs([]); return }
+    setTs([...b.data.filter(t => !a.data.some(x => x.id === t.id)), ...a.data])
+  }
+  useEffect(() => { cargar() }, [lunes])
+
+  async function agregar(e) {
+    e.preventDefault()
+    if (!texto.trim()) return
+    setOcupado(true)
+    const emp = ini ? EMPRESAS.find(x => x.key === empDeIni[ini]) : null
+    const { error } = await supabase.from('mi_tareas').insert({ titulo: texto.trim(), fecha: dia, iniciativa_id: ini || null, proyecto: emp?.proyecto || 'chester', prioridad: 'normal' })
+    setOcupado(false)
+    if (error) { alert('No se pudo guardar: ' + error.message); return }
+    setTexto(''); cargar()
+  }
+  async function cambiar(t, datos) {
+    const { error } = await supabase.from('mi_tareas').update(datos).eq('id', t.id)
+    if (error) { alert('No se pudo guardar: ' + error.message); return }
+    cargar()
+  }
+  const marcar = t => { const h = t.estado !== 'hecha'; cambiar(t, { estado: h ? 'hecha' : 'pendiente', hecha_en: h ? new Date().toISOString() : null, hecha_por: h ? 'Joseph' : null }) }
+
+  if (!ts) return <p className='text-gray-500'>Cargando…</p>
+  const delDia = k => ts.filter(t => t.fecha === k)
+  const vencidas = ts.filter(t => t.fecha < hoy && t.estado === 'pendiente')
+  const lista = delDia(dia)
+  const hechas = lista.filter(t => t.estado === 'hecha').length
+
+  return (
+    <div className='space-y-4'>
+      <div className='flex items-center justify-between'>
+        <button className='btn text-xs' onClick={() => { const l = sumarDias(-7, new Date(lunes + 'T12:00')); setLunes(l); setDia(l) }}>◀ Semana</button>
+        <button className='text-xs text-gray-500' onClick={() => { setLunes(lunesDe(hoy)); setDia(hoy) }}>Ir a hoy</button>
+        <button className='btn text-xs' onClick={() => { const l = sumarDias(7, new Date(lunes + 'T12:00')); setLunes(l); setDia(l) }}>Semana ▶</button>
+      </div>
+
+      <div className='grid grid-cols-7 gap-1'>
+        {dias.map((k, i) => {
+          const tt = delDia(k), h = tt.filter(t => t.estado === 'hecha').length
+          const sel = k === dia, esHoy = k === hoy
+          return (
+            <button key={k} onClick={() => setDia(k)} className='rounded-xl py-2 text-center border'
+              style={sel ? { background: '#1a1a1a', borderColor: '#1a1a1a', color: '#fff' } : { background: '#fff', borderColor: esHoy ? '#1a1a1a' : '#e5e7eb' }}>
+              <div className='text-[11px] opacity-70'>{DIAS_L[i]}</div>
+              <div className='text-base font-semibold leading-tight'>{Number(k.slice(8))}</div>
+              <div className='text-[10px] mt-0.5' style={{ color: sel ? '#d1d5db' : tt.length && h === tt.length ? '#16a34a' : '#6b7280' }}>{tt.length ? `${h}/${tt.length}` : '·'}</div>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className='card !p-4'>
+        <div className='flex items-baseline justify-between mb-2'>
+          <h2 className='font-semibold'>{fechaCorta(dia)}</h2>
+          <span className='text-sm text-gray-500'>{hechas} de {lista.length} hechas</span>
+        </div>
+        <div className='h-2.5 rounded-full bg-gray-100 overflow-hidden mb-3'><div className='h-full rounded-full bg-green-600 transition-all' style={{ width: `${lista.length ? (hechas / lista.length) * 100 : 0}%` }} /></div>
+
+        <form onSubmit={agregar} className='space-y-2 mb-3'>
+          <input value={texto} onChange={e => setTexto(e.target.value)} placeholder='Nueva micro tarea para este día…' />
+          <div className='flex gap-2'>
+            <select value={ini} onChange={e => setIni(e.target.value)} className='flex-1'>
+              <option value=''>¿Qué iniciativa mueve? (opcional)</option>
+              {EMPRESAS.map(em => {
+                const xs = d.i.filter(i => empDeIni[i.id] === em.key && i.estado !== 'hecha')
+                return xs.length ? <optgroup key={em.key} label={`${em.emoji} ${em.nombre}`}>{xs.map(i => <option key={i.id} value={i.id}>{i.titulo}</option>)}</optgroup> : null
+              })}
+            </select>
+            <button disabled={ocupado} className='btn btn-primary shrink-0'>Agregar</button>
+          </div>
+        </form>
+
+        <div className='space-y-1.5'>
+          {lista.map(t => <Micro key={t.id} t={t} emp={empDe(t)} ini={iniPorId[t.iniciativa_id]} marcar={() => marcar(t)} manana={() => cambiar(t, { fecha: sumarDias(1, new Date(t.fecha + 'T12:00')) })} />)}
+          {!lista.length && <p className='text-center text-sm text-gray-500 py-4'>Nada para este día. Anota 3 a 5 micro tareas que muevan tus objetivos.</p>}
+        </div>
+      </div>
+
+      {dia === hoy && vencidas.length > 0 && (
+        <div className='card !p-4'>
+          <h3 className='text-sm font-semibold text-red-600 mb-2'>🔴 Quedaron pendientes de días anteriores ({vencidas.length})</h3>
+          <div className='space-y-1.5'>
+            {vencidas.map(t => <Micro key={t.id} t={t} emp={empDe(t)} ini={iniPorId[t.iniciativa_id]} marcar={() => marcar(t)} hoyBtn={() => cambiar(t, { fecha: hoy })} />)}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Micro({ t, emp, ini, marcar, manana, hoyBtn }) {
+  const hecha = t.estado === 'hecha'
+  return (
+    <div className='flex items-center gap-2.5 rounded-xl bg-white border border-gray-200 px-3 py-2.5' style={{ borderLeft: `5px solid ${emp?.color || '#9ca3af'}` }}>
+      <button onClick={marcar} aria-label={hecha ? 'Marcar pendiente' : 'Marcar hecha'}
+        className={`w-7 h-7 shrink-0 rounded-full border-2 flex items-center justify-center ${hecha ? 'bg-green-600 border-green-600 text-white' : 'border-gray-300'}`}>{hecha ? '✓' : ''}</button>
+      <div className='min-w-0 flex-1'>
+        <div className={`text-[15px] leading-snug ${hecha ? 'line-through text-gray-400' : ''}`}>{t.titulo}</div>
+        <div className='text-xs text-gray-500 truncate'>{emp ? `${emp.emoji} ${emp.nombre}` : 'Sin empresa'}{ini ? ` · ${ini.titulo}` : ''}{hoyBtn ? ` · era del ${fechaCorta(t.fecha)}` : ''}</div>
+      </div>
+      {!hecha && manana && <button onClick={manana} className='text-xs text-gray-500 border border-gray-200 rounded-lg px-2 py-1 shrink-0'>Mañana →</button>}
+      {hoyBtn && <button onClick={hoyBtn} className='text-xs text-gray-700 border border-gray-300 rounded-lg px-2 py-1 shrink-0'>Pasar a hoy</button>}
     </div>
   )
 }
