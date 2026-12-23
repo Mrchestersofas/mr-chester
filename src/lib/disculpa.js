@@ -50,3 +50,29 @@ export async function enviarDisculpa({ items, cliente, numero, fecha }) {
     nota: saldo > 0 ? `Disculpa enviada por correo a ${cliente.email}: 10% sobre el saldo, de ${pesos(saldo)} a ${pesos(nuevoSaldo)}` : `Disculpa enviada por correo a ${cliente.email}: transporte gratis` })
   return { ok: true, saldo, descuento, nuevoSaldo }
 }
+
+// Corrección de fecha: vuelve a escribirle al cliente con la nueva fecha, sin aplicar otra vez el beneficio.
+export async function corregirFechaDisculpa({ items, cliente, numero, fecha }) {
+  const ids = (items || []).map(p => p.id).filter(Boolean)
+  if (!cliente?.email) return { ok: false, error: 'El cliente no tiene correo.' }
+  if (!fecha) return { ok: false, error: 'Escoge la nueva fecha.' }
+  const { data: lista, error: e0 } = await supabase.from('pedidos').select('id, estado, precio_venta, abono, observaciones, fecha_entrega').in('id', ids)
+  if (e0 || !lista?.length) return { ok: false, error: e0?.message || 'No se encontró el pedido.' }
+  const obs = lista.map(p => String(p.observaciones || '')).join(' ')
+  const transporte = /\[Disculpa dic 2026\] Transporte gratis/.test(obs)
+  const descuento = [...obs.matchAll(/Descuento 10% del saldo: -\$([\d.]+)/g)].reduce((a, m) => a + Number(m[1].replace(/\./g, '')), 0)
+  const nuevoSaldo = lista.reduce((a, p) => a + saldoDe(p), 0)
+  const saldo = transporte ? 0 : nuevoSaldo + descuento
+  let j = {}
+  try {
+    const r = await fetch('/api/enviar-disculpa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cliente, numero, saldo, descuento, nuevoSaldo, fecha, correccion: true }) })
+    j = await r.json().catch(() => ({}))
+  } catch (e) { j = { error: e.message } }
+  if (!j.cliente_ok) return { ok: false, error: j.error || 'No se pudo enviar el correo.' }
+  for (const p of lista) {
+    const antes = String(p.fecha_entrega || '').slice(0, 10)
+    if (antes !== fecha) await supabase.from('pedidos').update({ fecha_entrega: fecha }).eq('id', p.id)
+    await supabase.from('historial_estados').insert({ pedido_id: p.id, estado_anterior: p.estado, estado_nuevo: p.estado, nota: `Corrección de fecha enviada por correo a ${cliente.email}: entrega del ${antes || 'sin fecha'} al ${fecha}.` })
+  }
+  return { ok: true }
+}

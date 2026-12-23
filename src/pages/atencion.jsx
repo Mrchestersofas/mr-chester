@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { marcarEntregado } from '@/lib/entregar'
-import { enviarDisculpa, yaTieneDisculpa, resumenDisculpa } from '@/lib/disculpa'
+import { enviarDisculpa, yaTieneDisculpa, resumenDisculpa, corregirFechaDisculpa } from '@/lib/disculpa'
 import { planificar, hoyColombia, sumarHabiles, diaAnteriorHabil, fechasDisponibles, cupoLibre, capacidad, primerDiaPlan } from '@/lib/planificador'
 
 /* Atención al cliente.
@@ -242,6 +242,13 @@ function Retrasado({ x, hoy, recargar, medios, usados, modo: modoInicial = 'disc
     }
     setDisc('ok')
   }
+  const [corr, setCorr] = useState('')
+  async function corregirCorreo() {
+    setCorr('enviando'); setDiscError(null)
+    const r = await corregirFechaDisculpa({ items: x.items.map(i => i.pedido), cliente: x.cliente, numero: x.g, fecha })
+    if (!r.ok) { setCorr('error'); setDiscError(r.error); return }
+    setCorr('ok')
+  }
 
   const tel = String(x.cliente?.telefono || '').replace(/\D/g, '')
   const telWa = tel.length === 10 ? '57' + tel : tel
@@ -296,26 +303,6 @@ function Retrasado({ x, hoy, recargar, medios, usados, modo: modoInicial = 'disc
                 className={`rounded-lg border px-2 py-2 text-sm font-medium ${modo === k ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700'}`}>{l}</button>
             ))}
           </div>
-          {(() => {
-            const r = resumenDisculpa(x.items.map(i => i.pedido))
-            const fechaMal = !fecha || fecha < hoy
-            return (
-              <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#C9A84C', background: '#FBF7EC' }}>
-                <p className='text-sm font-semibold text-gray-800'>🤎 Disculpa de fin de año por correo</p>
-                {disc === 'ya' ? <p className='text-sm text-green-700'>✓ Este pedido ya tiene la disculpa.</p>
-                  : !x.cliente?.email ? <p className='text-xs text-gray-600'>El cliente no tiene correo registrado. Agrégalo en Pedidos → Editar.</p>
-                  : <>
-                    <p className='text-xs text-gray-600'>{r.saldo > 0 ? <>Saldo ${Math.round(r.saldo).toLocaleString('es-CO')} → con el 10%: <strong>${Math.round(r.nuevoSaldo).toLocaleString('es-CO')}</strong></> : <>Ya está pago: se le ofrece <strong>transporte gratis</strong>.</>} · Nueva entrega: <strong className='capitalize'>{fecha ? fechaLarga(fecha) : '—'}</strong> (cámbiala abajo)</p>
-                    {fechaMal && <p className='text-xs text-red-600'>Pon abajo una fecha de entrega que no haya pasado.</p>}
-                    <button type='button' className='btn w-full justify-center' disabled={disc === 'enviando' || disc === 'ok' || fechaMal || lleno} onClick={disculpaCorreo}>
-                      {disc === 'enviando' ? 'Enviando…' : disc === 'ok' ? `✓ Disculpa enviada a ${x.cliente.email}` : disc === 'error' ? 'No se pudo enviar · reintentar' : '📧 Enviar disculpa por correo'}
-                    </button>
-                    {discError && <p className='text-xs text-red-600'>{discError}</p>}
-                    {disc === 'ok' && <p className='text-xs text-gray-500'>{r.saldo > 0 ? 'El 10% ya quedó descontado en el pedido' : 'El transporte gratis quedó anotado en el pedido'} y la fecha de entrega quedó actualizada.</p>}
-                  </>}
-              </div>
-            )
-          })()}
           {modo !== 'personal' && <div>
             <label htmlFor={`f-${x.g}`} className='text-xs text-gray-500 mb-1 block'>{modo === 'despacho' ? 'Día en que sale el despacho' : 'Nueva fecha de entrega'}</label>
             {modo === 'despacho' && (
@@ -339,6 +326,35 @@ function Retrasado({ x, hoy, recargar, medios, usados, modo: modoInicial = 'disc
               </div>
             )}
           </div>}
+          {(() => {
+            const r = resumenDisculpa(x.items.map(i => i.pedido))
+            const fechaMal = !fecha || fecha < hoy
+            return (
+              <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#C9A84C', background: '#FBF7EC' }}>
+                <p className='text-sm font-semibold text-gray-800'>🤎 Disculpa de fin de año por correo</p>
+                {disc === 'ya' || disc === 'ok' ? <>
+                  {disc === 'ya' && <p className='text-sm text-green-700'>✓ Este pedido ya tiene la disculpa.</p>}
+                  {disc === 'ok' && <p className='text-sm text-green-700'>✓ Disculpa enviada a {x.cliente?.email}. {r.saldo > 0 ? 'El 10% ya quedó descontado' : 'El transporte gratis quedó anotado'} y la fecha quedó actualizada.</p>}
+                  {x.cliente?.email && <>
+                    <p className='text-xs text-gray-600'>¿Te equivocaste de fecha? Escoge arriba la fecha correcta y envíale una corrección. No se vuelve a aplicar el descuento.</p>
+                    <button type='button' className='btn w-full justify-center' disabled={corr === 'enviando' || corr === 'ok' || !fecha || fecha < hoy || lleno} onClick={corregirCorreo}>
+                      {corr === 'enviando' ? 'Enviando…' : corr === 'ok' ? `✓ Corrección enviada: entrega el ${fechaLarga(fecha)}` : corr === 'error' ? 'No se pudo enviar · reintentar' : `📧 Enviar corrección de fecha (${fecha ? fechaLarga(fecha) : 'escoge la fecha'})`}
+                    </button>
+                    {discError && <p className='text-xs text-red-600'>{discError}</p>}
+                  </>}
+                </>
+                  : !x.cliente?.email ? <p className='text-xs text-gray-600'>El cliente no tiene correo registrado. Agrégalo en Pedidos → Editar.</p>
+                  : <>
+                    <p className='text-xs text-gray-600'>{r.saldo > 0 ? <>Saldo ${Math.round(r.saldo).toLocaleString('es-CO')} → con el 10%: <strong>${Math.round(r.nuevoSaldo).toLocaleString('es-CO')}</strong></> : <>Ya está pago: se le ofrece <strong>transporte gratis</strong>.</>} · Nueva entrega: <strong className='capitalize'>{fecha ? fechaLarga(fecha) : '—'}</strong> (cámbiala arriba)</p>
+                    {fechaMal && <p className='text-xs text-red-600'>Pon arriba una fecha de entrega que no haya pasado.</p>}
+                    <button type='button' className='btn w-full justify-center' disabled={disc === 'enviando' || disc === 'ok' || fechaMal || lleno} onClick={disculpaCorreo}>
+                      {disc === 'enviando' ? 'Enviando…' : disc === 'ok' ? `✓ Disculpa enviada a ${x.cliente.email}` : disc === 'error' ? 'No se pudo enviar · reintentar' : '📧 Enviar disculpa por correo'}
+                    </button>
+                    {discError && <p className='text-xs text-red-600'>{discError}</p>}
+                  </>}
+              </div>
+            )
+          })()}
           <div>
             <label htmlFor={`m-${x.g}`} className='text-xs text-gray-500 mb-1 block'>{modo === 'personal' ? 'Escribe tu mensaje (entre el saludo y la firma)' : 'Mensaje (lo puedes editar)'}</label>
             <textarea id={`m-${x.g}`} rows={12} className='w-full text-sm' value={texto} onChange={e => { setTexto(e.target.value); setEditado(true) }} />

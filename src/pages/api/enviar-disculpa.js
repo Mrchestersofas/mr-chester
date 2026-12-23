@@ -12,7 +12,7 @@ const fLarga = iso => { if (!iso) return ''; const [y, m, d] = String(iso).slice
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end()
-  const { cliente, numero, saldo, descuento, nuevoSaldo, fecha } = req.body || {}
+  const { cliente, numero, saldo, descuento, nuevoSaldo, fecha, correccion } = req.body || {}
   if (!cliente?.email) return res.status(200).json({ ok: false, cliente_ok: false, error: 'El cliente no tiene correo.' })
 
   const nombre = String(cliente.nombre || '').trim().split(/\s+/)[0] || ''
@@ -42,6 +42,13 @@ export default async function handler(req, res) {
   </td></tr>
   <tr><td style="background-color:#ffffff;padding:44px 40px 36px;">
     <h2 style="margin:0 0 22px;color:#1a1a1a;font-size:24px;font-family:Georgia,serif;font-weight:normal;">Hola${nombre ? ', ' + esc(nombre) : ''}:</h2>
+    ${correccion ? `
+    ${p('Te escribimos de nuevo de Mr. Chester para <strong>corregir la fecha de entrega</strong> que te enviamos en nuestro último correo. Nos equivocamos al ponerla y queremos darte una fecha real, que sí vamos a cumplir.')}
+    ${fecha ? p(`Tu nueva fecha de entrega es el <strong>${fLarga(fecha)}</strong>.`) : ''}
+    ${p('Lo que te ofrecimos sigue en pie:')}
+    ${beneficio}
+    ${p('Te pedimos disculpas por la confusión. Si tienes cualquier duda, escríbenos a nuestro WhatsApp <strong>320 277 4320</strong>.')}
+    ` : `
     ${p('Te escribimos de Mr. Chester, y queremos empezar por lo más importante: <strong>pedirte disculpas de corazón.</strong>')}
     ${p('Sabemos que este año no estuvimos a la altura. Hubo demoras, respuestas que no llegaron a tiempo y momentos en los que no te sentiste atendido como merecías. Lamentamos mucho la frustración y las molestias que esto te pudo causar. Confiaste en nosotros, y eso para nosotros vale muchísimo.')}
     ${p('Por eso queremos ser honestos contigo: tu sofá no alcanza a llegar antes de terminar el año.')}
@@ -55,6 +62,7 @@ export default async function handler(req, res) {
     ${fecha ? p(`Tu nueva fecha de entrega es el <strong>${fLarga(fecha)}</strong>. Te vamos a ir contando cómo avanza.`) : ''}
     ${p('Si tienes cualquier duda, escríbenos a nuestro WhatsApp <strong>320 277 4320</strong>: te vamos a responder.')}
     ${p('Gracias por tu paciencia y por seguir creyendo en nosotros. Te prometemos que la espera va a valer la pena.')}
+    `}
     <p style="margin:26px 0 0;color:#1a1a1a;font-size:16px;font-family:Georgia,serif;">Con cariño,<br><strong>El equipo de Mr. Chester</strong></p>
   </td></tr>
   <tr><td style="background-color:#111;padding:20px 40px;text-align:center;border-radius:0 0 8px 8px;">
@@ -66,7 +74,7 @@ export default async function handler(req, res) {
   const FROM = process.env.RESEND_FROM || 'Mr. Chester Sofás <pedidos@envios.mrchester.com.co>'
   const FROM_PRUEBA = 'Mr. Chester Sofás <onboarding@resend.dev>'
   const COPIA = 'josephtoledo@gmail.com'
-  const subject = 'Una disculpa y un detalle para ti — Mr. Chester'
+  const subject = correccion ? 'Corrección de tu fecha de entrega — Mr. Chester' : 'Una disculpa y un detalle para ti — Mr. Chester'
 
   async function enviar(to, from) {
     try {
