@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { marcarEntregado } from '@/lib/entregar'
+import { enviarDisculpa, yaTieneDisculpa, resumenDisculpa } from '@/lib/disculpa'
 import { planificar, hoyColombia, sumarHabiles, diaAnteriorHabil, fechasDisponibles, cupoLibre, capacidad, primerDiaPlan } from '@/lib/planificador'
 
 /* Atención al cliente.
@@ -116,7 +117,7 @@ export default function Atencion() {
 
   async function cargar() {
     const [{ data: filas, error: e }, { data: productos }, { data: hist }] = await Promise.all([
-      supabase.from('programacion_produccion').select('*, pedido:pedidos(id, numero, grupo, tipo_sofa, cantidad, estado, estado_cliente, fecha_pedido, fecha_entrega, precio_venta, abono, cliente:clientes(nombre, telefono, ciudad, email))'),
+      supabase.from('programacion_produccion').select('*, pedido:pedidos(id, numero, grupo, tipo_sofa, cantidad, estado, estado_cliente, fecha_pedido, fecha_entrega, precio_venta, abono, observaciones, cliente:clientes(nombre, telefono, ciudad, email))'),
       supabase.from('productos').select('referencia, categoria'),
       supabase.from('historial_estados').select('pedido_id, nota, created_at').ilike('nota', 'Reprogramado%'),
     ])
@@ -225,6 +226,22 @@ function Retrasado({ x, hoy, recargar, medios, usados, modo: modoInicial = 'disc
   const [hecho, setHecho] = useState(false)
   const [error, setError] = useState(null)
   useEffect(() => { if (!editado) setTexto(armar(modo, fecha)) }, [fecha, modo, medios])
+  const [disc, setDisc] = useState(() => yaTieneDisculpa(x.items.map(i => i.pedido)) ? 'ya' : '')
+  const [discError, setDiscError] = useState(null)
+  async function disculpaCorreo() {
+    setDisc('enviando'); setDiscError(null)
+    const pedidosG = x.items.map(i => i.pedido)
+    const r = await enviarDisculpa({ items: pedidosG, cliente: x.cliente, numero: x.g, fecha })
+    if (!r.ok) { setDisc(r.ya ? 'ya' : 'error'); setDiscError(r.ya ? null : r.error); return }
+    // La fecha del correo queda como la nueva fecha de entrega
+    for (const pe of pedidosG) {
+      if (fecha && String(pe.fecha_entrega || '').slice(0, 10) !== fecha && !x.listos) {
+        await supabase.from('pedidos').update({ fecha_entrega: fecha }).eq('id', pe.id)
+        await supabase.from('historial_estados').insert({ pedido_id: pe.id, estado_anterior: pe.estado, estado_nuevo: pe.estado, nota: `Reprogramado: entrega del ${x.prometida || 'sin fecha'} al ${fecha}. Cliente avisado por correo (disculpa).` })
+      }
+    }
+    setDisc('ok')
+  }
 
   const tel = String(x.cliente?.telefono || '').replace(/\D/g, '')
   const telWa = tel.length === 10 ? '57' + tel : tel
@@ -279,6 +296,26 @@ function Retrasado({ x, hoy, recargar, medios, usados, modo: modoInicial = 'disc
                 className={`rounded-lg border px-2 py-2 text-sm font-medium ${modo === k ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700'}`}>{l}</button>
             ))}
           </div>
+          {(() => {
+            const r = resumenDisculpa(x.items.map(i => i.pedido))
+            const fechaMal = !fecha || fecha < hoy
+            return (
+              <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#C9A84C', background: '#FBF7EC' }}>
+                <p className='text-sm font-semibold text-gray-800'>🤎 Disculpa de fin de año por correo</p>
+                {disc === 'ya' ? <p className='text-sm text-green-700'>✓ Este pedido ya tiene la disculpa.</p>
+                  : !x.cliente?.email ? <p className='text-xs text-gray-600'>El cliente no tiene correo registrado. Agrégalo en Pedidos → Editar.</p>
+                  : <>
+                    <p className='text-xs text-gray-600'>{r.saldo > 0 ? <>Saldo ${Math.round(r.saldo).toLocaleString('es-CO')} → con el 10%: <strong>${Math.round(r.nuevoSaldo).toLocaleString('es-CO')}</strong></> : <>Ya está pago: se le ofrece <strong>transporte gratis</strong>.</>} · Nueva entrega: <strong className='capitalize'>{fecha ? fechaLarga(fecha) : '—'}</strong> (cámbiala abajo)</p>
+                    {fechaMal && <p className='text-xs text-red-600'>Pon abajo una fecha de entrega que no haya pasado.</p>}
+                    <button type='button' className='btn w-full justify-center' disabled={disc === 'enviando' || disc === 'ok' || fechaMal || lleno} onClick={disculpaCorreo}>
+                      {disc === 'enviando' ? 'Enviando…' : disc === 'ok' ? `✓ Disculpa enviada a ${x.cliente.email}` : disc === 'error' ? 'No se pudo enviar · reintentar' : '📧 Enviar disculpa por correo'}
+                    </button>
+                    {discError && <p className='text-xs text-red-600'>{discError}</p>}
+                    {disc === 'ok' && <p className='text-xs text-gray-500'>{r.saldo > 0 ? 'El 10% ya quedó descontado en el pedido' : 'El transporte gratis quedó anotado en el pedido'} y la fecha de entrega quedó actualizada.</p>}
+                  </>}
+              </div>
+            )
+          })()}
           {modo !== 'personal' && <div>
             <label htmlFor={`f-${x.g}`} className='text-xs text-gray-500 mb-1 block'>{modo === 'despacho' ? 'Día en que sale el despacho' : 'Nueva fecha de entrega'}</label>
             {modo === 'despacho' && (
