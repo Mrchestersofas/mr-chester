@@ -566,6 +566,46 @@ function ModalEditar({ pedido, onClose, onGuardado }: { pedido: Pedido, onClose:
     } catch (e) { setConf('error') }
   }
 
+  // Disculpa de fin de año (dic 2026): 10% sobre el saldo o, si ya pagó, transporte gratis
+  const MARCA_DISC = '[Disculpa dic 2026]'
+  const [disc, setDisc] = useState('')
+  const yaDisc = String(p.observaciones || '').includes(MARCA_DISC)
+  const saldoP = Math.max(0, Number(p.precio_venta || 0) - Number(p.abono || 0))
+  const fechaDisc = String(p.fecha_entrega || '').slice(0, 10)
+  const hoyISO = new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10)
+  const fechaVieja = !!fechaDisc && fechaDisc < hoyISO
+  async function enviarDisculpa() {
+    if (!c.email || yaDisc) return
+    setDisc('enviando')
+    const g = p.grupo || p.numero
+    const { data: lista } = await supabase.from('pedidos').select('*').or(`grupo.eq.${g},numero.eq.${g}`).neq('estado', 'cancelado').order('numero')
+    const items: any[] = lista && lista.length ? lista : [p]
+    if (items.some(x => String(x.observaciones || '').includes(MARCA_DISC))) { setDisc('ya'); return }
+    const { data: cli } = await supabase.from('clientes').select('*').eq('id', p.cliente_id).single()
+    const conDesc = items.map(x => { const sx = Math.max(0, Number(x.precio_venta || 0) - Number(x.abono || 0)); return { x, sx, d: Math.round(sx * 0.10) } })
+    const saldo = conDesc.reduce((a, y) => a + y.sx, 0)
+    const descuento = conDesc.reduce((a, y) => a + y.d, 0)
+    const fechas = items.map(x => String(x.fecha_entrega || '').slice(0, 10)).filter(Boolean).sort()
+    try {
+      const r = await fetch('/api/enviar-disculpa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cliente: cli, numero: g, saldo, descuento, nuevoSaldo: saldo - descuento, fecha: fechas[fechas.length - 1] || '' }) })
+      const j = await r.json().catch(() => ({}))
+      if (!j.cliente_ok) {
+        setDisc('error')
+        await supabase.from('historial_estados').insert({ pedido_id: p.id, estado_anterior: p.estado, estado_nuevo: p.estado, nota: `No se pudo enviar la disculpa: ${j.error || 'sin detalle'}` })
+        return
+      }
+      // Solo si el correo salió: se aplica el beneficio en el pedido
+      for (const y of conDesc) {
+        const nota = saldo > 0 ? (y.d > 0 ? `${MARCA_DISC} Descuento 10% del saldo: -$${y.d.toLocaleString('es-CO')}` : MARCA_DISC) : `${MARCA_DISC} Transporte gratis`
+        const cambios: any = { observaciones: [String(y.x.observaciones || '').trim(), nota].filter(Boolean).join(' · ') }
+        if (y.d > 0) cambios.precio_venta = Number(y.x.precio_venta) - y.d
+        await supabase.from('pedidos').update(cambios).eq('id', y.x.id)
+      }
+      await supabase.from('historial_estados').insert({ pedido_id: p.id, estado_anterior: p.estado, estado_nuevo: p.estado, nota: saldo > 0 ? `Disculpa enviada a ${cli?.email}: 10% sobre el saldo, de $${saldo.toLocaleString('es-CO')} a $${(saldo - descuento).toLocaleString('es-CO')}` : `Disculpa enviada a ${cli?.email}: transporte gratis` })
+      setDisc('ok')
+    } catch (e) { setDisc('error') }
+  }
+
   async function reenviarCorreo() {
     setCorreo('enviando')
     const g = p.grupo || p.numero
@@ -623,6 +663,20 @@ function ModalEditar({ pedido, onClose, onGuardado }: { pedido: Pedido, onClose:
             {conf === 'enviando' ? 'Enviando…' : conf === 'ok' ? `✓ Confirmación enviada a ${c.email}` : conf === 'error' ? 'No se pudo enviar · reintentar' : '📧 Enviar confirmación del pedido por correo'}
           </button>
         ) : <p className="text-xs text-gray-500">El cliente no tiene correo registrado: agrégalo abajo, guarda y vuelve a abrir.</p>}
+
+        {c.email && (
+          <div className="rounded-xl border p-3 space-y-2" style={{ borderColor: '#C9A84C', background: '#FBF7EC' }}>
+            <p className="text-sm font-semibold text-gray-800">🤎 Disculpa de fin de año</p>
+            {yaDisc || disc === 'ya' ? <p className="text-sm text-green-700">✓ Ya se le envió la disculpa a este pedido.</p> : <>
+              <p className="text-xs text-gray-600">{saldoP > 0 ? <>Saldo {pesos(saldoP)} → con el 10%: <strong>{pesos(saldoP - Math.round(saldoP * 0.10))}</strong></> : <>Ya está pago: se le ofrece <strong>transporte gratis</strong>.</>} {fechaDisc && <>· Nueva entrega: <strong>{fechaDisc}</strong></>}</p>
+              {fechaVieja && <p className="text-xs text-red-600">La fecha de entrega ya pasó. Cámbiala abajo, guarda y vuelve a abrir antes de enviar.</p>}
+              <button className="btn w-full justify-center" disabled={disc === 'enviando' || disc === 'ok' || fechaVieja} onClick={enviarDisculpa}>
+                {disc === 'enviando' ? 'Enviando…' : disc === 'ok' ? `✓ Disculpa enviada a ${c.email}` : disc === 'error' ? 'No se pudo enviar · reintentar' : '📧 Enviar disculpa por correo'}
+              </button>
+              {disc === 'ok' && <p className="text-xs text-gray-500">{saldoP > 0 ? 'El descuento ya quedó aplicado en el precio del pedido.' : 'El transporte gratis quedó anotado en las observaciones.'} Cierra y vuelve a abrir para verlo.</p>}
+            </>}
+          </div>
+        )}
 
         <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Producto</p>
         <L t="Referencia" id="e-ref">
