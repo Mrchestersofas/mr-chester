@@ -3,7 +3,7 @@
 // Solo con la sesión del ERP.
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
-import { correoBase, parrafo, esc, primerNombre, TEMAS, URL_SEGUIMIENTO, WHATSAPP, sesionERP } from '@/lib/correo-base'
+import { correoMarca, parrafo, nota, boton, esc, primerNombre, TEMAS, URL_SEGUIMIENTO, WHATSAPP, sesionERP } from '@/lib/correo-base'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const FROM = process.env.RESEND_FROM || 'Mr. Chester Sofás <pedidos@envios.mrchester.com.co>'
@@ -21,11 +21,15 @@ export default async function handler(req, res) {
   if (!email && !s.ejemplo) return res.status(200).json({ ok: false, detalle: 'El cliente no tiene correo registrado' })
 
   if (!s.ejemplo) {
-    const html = correoBase({
-      titulo: `Hola, ${esc(primerNombre(s.cliente?.nombre))}:`,
-      cuerpo: parrafo(`Esta es la respuesta a tu solicitud <strong>#${esc(s.radicado)}</strong> (${esc((TEMAS[s.tema] || '').toLowerCase())}):`) +
-        `<div style="background:#f8f5ee;border-left:4px solid #C9A84C;border-radius:6px;padding:16px 18px;margin:0 0 20px;color:#1a1a1a;font-size:15px;line-height:1.7;font-family:Arial,sans-serif;white-space:pre-line;">${esc(texto)}</div>` +
-        parrafo(`Si necesitas algo más, escríbenos desde <a href="${URL_SEGUIMIENTO}" style="color:#8C6A1F;">seguimiento.mrchester.com.co</a> con tu cédula. Para coordinar el día de tu entrega, nuestro WhatsApp es el <strong>${WHATSAPP}</strong>.`),
+    const html = correoMarca({
+      eyebrow: `SOLICITUD #${esc(s.radicado)} · RESPONDIDA`,
+      titulo: 'Preguntaste.<br>Respondimos.',
+      subtitulo: 'En menos de un día hábil, como prometimos.',
+      cuerpo: parrafo(`Hola, ${esc(primerNombre(s.cliente?.nombre))}. Esta es la respuesta a tu solicitud sobre <strong>${esc((TEMAS[s.tema] || '').toLowerCase())}</strong>:`) +
+        (s.mensaje ? nota(`<span style="font-size:12px;font-weight:800;letter-spacing:2px;color:#5B6B63;">TU PREGUNTA</span><br>${esc(s.mensaje).replace(/\n/g, '<br>')}`) : '') +
+        `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 22px;"><tr><td style="border:2px solid #1F3B32;border-radius:14px;padding:16px 18px;font-family:'Schibsted Grotesk',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#161616;"><span style="font-size:12px;font-weight:800;letter-spacing:2px;color:#1F3B32;">NUESTRA RESPUESTA</span><br>${esc(texto).replace(/\n/g, '<br>')}</td></tr></table>` +
+        parrafo(`¿Algo más? Escríbenos desde tu página de seguimiento con el botón <strong>"Tengo una pregunta"</strong>. Para coordinar el día de tu entrega, nuestro WhatsApp es el <strong>${WHATSAPP}</strong>.`) +
+        boton(URL_SEGUIMIENTO, 'Ir a mi seguimiento'),
     })
     try {
       const { error: e } = await resend.emails.send({ from: FROM, reply_to: 'mrchestercolombia@gmail.com', to: [email], subject: `Respuesta a tu solicitud #${s.radicado} — Mr. Chester`, html })

@@ -3,7 +3,7 @@
 // Confirma al cliente que la recibimos (máximo 1 día hábil) y avisa al ERP por correo.
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
-import { correoBase, parrafo, esc, primerNombre, TEMAS, URL_SEGUIMIENTO } from '@/lib/correo-base'
+import { correoMarca, parrafo, nota, boton, esc, primerNombre, TEMAS, URL_SEGUIMIENTO } from '@/lib/correo-base'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const FROM = process.env.RESEND_FROM || 'Mr. Chester Sofás <pedidos@envios.mrchester.com.co>'
@@ -20,11 +20,14 @@ export default async function handler(req, res) {
   const tema = TEMAS[s.tema] || 'Solicitud'
   const enviados = []
   if (s.email) {
-    const html = correoBase({
-      titulo: `Hola, ${esc(primerNombre(s.nombre))}:`,
-      cuerpo: parrafo(`Recibimos tu solicitud <strong>#${esc(s.radicado)}</strong> sobre <strong>${esc(tema.toLowerCase())}</strong>${s.pedido ? ` de tu pedido <strong>${esc(s.pedido)}</strong>` : ''}.`) +
-        `<div style="background:#f8f5ee;border-left:4px solid #C9A84C;border-radius:6px;padding:14px 18px;margin:0 0 20px;color:#444;font-size:14px;line-height:1.6;font-family:Arial,sans-serif;white-space:pre-line;">${esc(s.mensaje)}</div>` +
-        parrafo('Te vamos a responder <strong>por correo en máximo 1 día hábil</strong>. Mientras tanto, puedes ver cómo va tu pedido en cualquier momento en <a href="' + URL_SEGUIMIENTO + '" style="color:#8C6A1F;">seguimiento.mrchester.com.co</a>.'),
+    const html = correoMarca({
+      eyebrow: `SOLICITUD #${esc(s.radicado)} · RECIBIDA`,
+      titulo: 'Te leímos.',
+      subtitulo: 'Te respondemos por correo en máximo 1 día hábil. Palabra de caballero.',
+      cuerpo: parrafo(`Hola, ${esc(primerNombre(s.nombre))}. Recibimos tu solicitud sobre <strong>${esc(tema.toLowerCase())}</strong>${s.pedido ? ` de tu pedido <strong>${esc(s.pedido)}</strong>` : ''}:`) +
+        nota(esc(s.mensaje).replace(/\n/g, '<br>')) +
+        parrafo('Mientras tanto, puedes ver cómo va tu sofá cuando quieras.') +
+        boton(URL_SEGUIMIENTO, 'Ver mi sofá'),
     })
     const r = await resend.emails.send({ from: FROM, reply_to: 'mrchestercolombia@gmail.com', to: [s.email], subject: `Recibimos tu solicitud #${s.radicado} — Mr. Chester`, html }).catch(e => ({ error: e }))
     if (!r?.error) enviados.push('cliente')

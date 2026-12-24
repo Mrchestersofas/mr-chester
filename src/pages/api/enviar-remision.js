@@ -2,6 +2,7 @@
 // Envía la remisión de despacho al cliente. A Mónica (finanzas) y a Joseph les llega aparte
 // un resumen de cómo pagó el cliente: abono, medios de pago, saldo y lo cobrado en el despacho.
 import { Resend } from 'resend'
+import { correoMarca, parrafo, tarjeta, destacado, nota, lista } from '@/lib/correo-base'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const FROM = process.env.RESEND_FROM || 'Mr. Chester Sofás <pedidos@envios.mrchester.com.co>'
@@ -15,50 +16,28 @@ const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 function fecha(iso) { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return `${d} de ${MESES[m - 1]} de ${y}` }
 
 function html(r, c) {
-  const td = 'padding:12px 0;border-bottom:1px solid #f0ebe0;font-family:Arial,sans-serif;'
-  const fila = (k, v, extra = '') => `<tr><td style="${td}font-size:13px;color:#888;width:42%;">${k}</td><td style="${td}font-size:14px;color:#1a1a1a;${extra}">${v}</td></tr>`
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Remisión ${esc(r.numero)}</title></head>
-<body style="margin:0;padding:0;background:#f4f1eb;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1eb;padding:40px 16px;"><tr><td align="center">
-<table width="620" cellpadding="0" cellspacing="0" style="max-width:620px;width:100%;">
-  <tr><td style="background:#1a1a1a;padding:34px 40px 26px;text-align:center;border-radius:8px 8px 0 0;">
-    <h1 style="margin:0;color:#C9A84C;font-size:30px;font-weight:700;letter-spacing:6px;font-family:Georgia,serif;">MR. CHESTER</h1>
-    <p style="margin:6px 0 0;color:#C9A84C;font-size:11px;letter-spacing:4px;font-family:Arial,sans-serif;">SOFÁS QUE HABLAN DE TI.</p>
-  </td></tr>
-  <tr><td style="background:#C9A84C;padding:12px 40px;text-align:center;">
-    <p style="margin:0;color:#1a1a1a;font-size:12px;letter-spacing:3px;font-family:Arial,sans-serif;font-weight:700;">REMISIÓN DE DESPACHO</p>
-  </td></tr>
-  <tr><td style="background:#fff;padding:40px;">
-    <h2 style="margin:0 0 14px;color:#1a1a1a;font-size:22px;font-family:Georgia,serif;font-weight:normal;">${esc((c?.nombre || '').split(' ')[0])}, ¡tu pedido fue entregado!</h2>
-    <p style="color:#555;font-size:14px;line-height:1.8;margin:0 0 26px;font-family:Arial,sans-serif;">Gracias por confiar en <strong>Mr. Chester</strong>. Esta es la remisión de tu entrega.</p>
-    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:26px;"><tr>
-      <td style="background:#1a1a1a;border-left:4px solid #C9A84C;padding:18px 24px;border-radius:4px;text-align:center;">
-        <p style="margin:0;color:#C9A84C;font-size:11px;letter-spacing:3px;font-family:Arial,sans-serif;">REMISIÓN</p>
-        <p style="margin:6px 0 0;color:#fff;font-size:32px;font-weight:700;font-family:Georgia,serif;letter-spacing:2px;">${esc(r.numero)}</p>
-      </td></tr></table>
-    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
-      ${fila('Cliente', esc(c?.nombre || '—'), 'font-weight:600;')}
-      ${c?.cedula ? fila(c.tipo_documento === 'NIT' ? 'NIT' : 'Cédula', esc(c.cedula + (c.tipo_documento === 'NIT' && c.dv ? '-' + c.dv : ''))) : ''}
-      ${c?.direccion ? fila('Dirección', esc(c.direccion + (c.ciudad ? ', ' + c.ciudad : ''))) : ''}
-      ${(r.items || []).map(i => fila(esc(i.numero), `<strong>${esc(i.tipo_sofa)}</strong>${i.cantidad > 1 ? ' × ' + i.cantidad : ''}<br><span style="color:#888;font-size:12px;">Tela: ${esc(i.material)}</span>`)).join('')}
-      ${fila('Fecha de entrega', fecha(r.fecha), 'font-weight:600;')}
-      ${fila('Entregó', esc(r.entregado_por || '—'))}
-      ${r.observaciones ? fila('Observaciones', esc(r.observaciones)) : ''}
-      ${fila('Valor total', pesos(r.total), 'font-size:18px;color:#C9A84C;font-family:Georgia,serif;font-weight:700;')}
-    </table>
-    <table width="100%" cellpadding="0" cellspacing="0" style="background:#2f7a4c;border-radius:8px;margin-bottom:26px;"><tr>
-      <td style="padding:16px 20px;text-align:center;color:#fff;font-family:Arial,sans-serif;font-size:15px;font-weight:700;">✓ PAGADO ${pesos(r.pagado)} · PAZ Y SALVO</td>
-    </tr></table>
-    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f9f6f0;border-left:3px solid #C9A84C;"><tr><td style="padding:16px 20px;font-family:Arial,sans-serif;">
-      <p style="margin:0 0 8px;color:#1a1a1a;font-size:11px;letter-spacing:2px;font-weight:700;">GARANTÍA</p>
-      <p style="margin:0;color:#555;font-size:13px;line-height:1.7;">Tu sofá tiene <strong>5 años de garantía</strong> sobre estructura y defectos de fabricación. Si necesitas algo, escríbenos al WhatsApp 323 245 2121 con el número de esta remisión.</p>
-    </td></tr></table>
-  </td></tr>
-  <tr><td style="background:#111;padding:20px 40px;text-align:center;border-radius:0 0 8px 8px;">
-    <p style="margin:0 0 4px;color:#C9A84C;font-size:11px;letter-spacing:2px;font-family:Arial,sans-serif;">MR. CHESTER EXPORT S.A.S.</p>
-    <p style="margin:0;color:#555;font-size:11px;font-family:Arial,sans-serif;">Fábrica: Cra 99 #155-21 · Centro de Experiencia: Cra 19A #85-69, Bogotá</p>
-  </td></tr>
-</table></td></tr></table></body></html>`
+  const nombre = esc((c?.nombre || '').split(' ')[0])
+  const filas = [
+    ['Cliente', esc(c?.nombre || '—') + (c?.cedula ? `<br><span style="font-weight:400;color:#5B6B63;font-size:12px;">${c.tipo_documento === 'NIT' ? 'NIT' : 'Cédula'} ${esc(c.cedula + (c.tipo_documento === 'NIT' && c.dv ? '-' + c.dv : ''))}</span>` : '')],
+    c?.direccion ? ['Dirección', esc(c.direccion + (c.ciudad ? ', ' + c.ciudad : ''))] : null,
+    ...(r.items || []).map(i => [esc(i.numero), `<b style="color:#161616;">${esc(i.tipo_sofa)}</b>${i.cantidad > 1 ? ' × ' + i.cantidad : ''}<br><span style="font-weight:400;font-size:12px;color:#5B6B63;">${esc(i.material)}</span>`]),
+    ['Fecha de entrega', fecha(r.fecha)],
+    ['Entregó', esc(r.entregado_por || '—')],
+    r.observaciones ? ['Observaciones', esc(r.observaciones)] : null,
+  ]
+  return correoMarca({
+    eyebrow: `REMISIÓN ${esc(r.numero)} · ENTREGADO`,
+    titulo: 'Bienvenido<br>al club.',
+    subtitulo: 'Tu sofá ya está en casa. Esta es la remisión de tu entrega.',
+    cuerpo:
+      parrafo(`${nombre ? 'Hola, ' + nombre + '. ' : ''}Gracias por elegirnos. Lo hicieron a mano personas que se toman en serio cada tache. Ahora es tuyo.`) +
+      tarjeta('TU ENTREGA', filas, ['Valor total', pesos(r.total)]) +
+      destacado('PAZ Y SALVO', '&#10003; ' + pesos(r.pagado), 'Pagado en su totalidad. Guarda este correo como comprobante.') +
+      nota('Tu sofá tiene <strong>5 años de garantía</strong> sobre estructura y defectos de fabricación. Si necesitas algo, escríbenos desde tu página de seguimiento o al WhatsApp 323 245 2121 con el número de esta remisión.', 'Garantía:'),
+    posdata: 'Advertencia: después de sentarte, levantarte cuesta. No respondemos por siestas largas.',
+    firma: 'rebelde',
+    pie: 'Mr. Chester Export S.A.S. · Fábrica: Cra 99 #155-21 · Tienda 85: Cra 19A #85-69, Bogotá',
+  })
 }
 
 // Correo para finanzas: cómo se pagó cada producto de este despacho

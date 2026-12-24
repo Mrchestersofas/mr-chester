@@ -9,7 +9,7 @@ const resend = new Resend(process.env.RESEND_API_KEY)
 const FROM = process.env.RESEND_FROM || 'Mr. Chester Sofás <pedidos@envios.mrchester.com.co>'
 const TIPO = 'nueva_atencion_2026'
 
-const paso = (n, titulo, texto) => `<tr><td style="width:44px;vertical-align:top;padding:0 0 16px;"><div style="width:32px;height:32px;border-radius:50%;background:#C9A84C;color:#1a1a1a;font-weight:700;text-align:center;line-height:32px;font-family:Arial,sans-serif;">${n}</div></td><td style="vertical-align:top;padding:4px 0 16px;color:#444;font-size:15px;line-height:1.6;font-family:Arial,sans-serif;"><strong style="color:#1a1a1a;">${titulo}</strong><br>${texto}</td></tr>`
+const paso = (n, titulo, texto) => `<tr><td style="width:44px;vertical-align:top;padding:0 0 16px;"><div style="width:32px;height:32px;border-radius:50%;background:#C9EE3A;color:#161616;font-weight:900;text-align:center;line-height:32px;font-family:'Schibsted Grotesk',Helvetica,Arial,sans-serif;">${n}</div></td><td style="vertical-align:top;padding:4px 0 16px;color:#2A2A2A;font-size:15px;line-height:1.6;font-family:'Schibsted Grotesk',Helvetica,Arial,sans-serif;"><strong style="color:#161616;">${titulo}</strong><br>${texto}</td></tr>`
 
 function html(nombre, recibioDisculpa) {
   return correoBase({
@@ -18,7 +18,7 @@ function html(nombre, recibioDisculpa) {
       parrafo('Queremos ser muy honestos contigo: <strong>uno de los grandes problemas de Mr. Chester ha sido nuestra comunicación con los clientes.</strong> Sabemos que te hemos fallado: mensajes sin respuesta, información que no llegaba a tiempo y la sensación de no saber qué pasaba con tu sofá. Lo sentimos de verdad.') +
       parrafo('Por eso nos sentamos a buscar soluciones, y hoy tenemos una buena noticia: <strong>estrenamos una nueva forma de atenderte</strong>, más clara, más ordenada y más rápida.') +
       `<table width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 10px;">
-        ${paso(1, '📦 Sigue tu pedido cuando quieras', `Entra con tu cédula a <a href="${URL_SEGUIMIENTO}" style="color:#8C6A1F;">seguimiento.mrchester.com.co</a> y mira en qué etapa va tu sofá, tu fecha de entrega y las novedades. Disponible las 24 horas.`)}
+        ${paso(1, '📦 Sigue tu pedido cuando quieras', `Entra con tu cédula a <a href="${URL_SEGUIMIENTO}" style="color:#1F3B32;font-weight:700;">seguimiento.mrchester.com.co</a> y mira en qué etapa va tu sofá, tu fecha de entrega y las novedades. Disponible las 24 horas.`)}
         ${paso(2, '📧 Te avisamos cada avance', 'Cada vez que tu pedido cambie de estado (en fabricación, listo, en camino) te llega un correo. No vas a tener que preguntar.')}
         ${paso(3, '💬 ¿Tienes una pregunta?', 'Escríbenos desde tu página de seguimiento con el botón <strong>"Tengo una pregunta"</strong>. Te damos un número de radicado y te respondemos <strong>por correo en máximo 1 día hábil</strong>.')}
         ${paso(4, '📱 Para coordinar tu entrega', `Nuestro WhatsApp es el <strong>${WHATSAPP}</strong>. Lo usamos para acordar contigo el día y la hora de la entrega.`)}

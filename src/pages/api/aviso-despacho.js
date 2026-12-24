@@ -4,6 +4,7 @@
 // La función reclamar_aviso_despacho garantiza que cada pedido se avise una sola vez.
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
+import { correoMarca, parrafo, tarjeta, lista, boton, URL_SEGUIMIENTO } from '@/lib/correo-base'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
@@ -23,67 +24,28 @@ function esc(t) {
 }
 
 function correo(p) {
-  const nombre = esc((p.nombre || '').split(' ')[0] || 'Hola')
-  return `<!DOCTYPE html>
-<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Tu sofá está listo - Mr. Chester</title></head>
-<body style="margin:0;padding:0;background-color:#f4f1eb;font-family:Georgia,serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f1eb;padding:40px 20px;">
-<tr><td align="center">
-<table width="620" cellpadding="0" cellspacing="0" style="max-width:620px;width:100%;">
-
-  <tr><td style="background-color:#1a1a1a;padding:36px 40px 28px;text-align:center;border-radius:8px 8px 0 0;">
-    <h1 style="margin:0;color:#C9A84C;font-size:32px;font-weight:700;letter-spacing:6px;font-family:Georgia,serif;">MR. CHESTER</h1>
-    <p style="margin:6px 0 0;color:#C9A84C;font-size:11px;letter-spacing:4px;font-family:Arial,sans-serif;">SOFÁS QUE HABLAN DE TI.</p>
-  </td></tr>
-
-  <tr><td style="background-color:#C9A84C;padding:12px 40px;text-align:center;">
-    <p style="margin:0;color:#1a1a1a;font-size:12px;letter-spacing:3px;font-family:Arial,sans-serif;font-weight:700;">TU SOFÁ ESTÁ LISTO</p>
-  </td></tr>
-
-  <tr><td style="background-color:#ffffff;padding:44px 40px 36px;">
-    <h2 style="margin:0 0 16px;color:#1a1a1a;font-size:24px;font-family:Georgia,serif;font-weight:normal;">${nombre}, ¡tu sofá ya está listo! 🎉</h2>
-    <p style="color:#555;font-size:15px;line-height:1.8;margin:0 0 28px;font-family:Arial,sans-serif;">
-      Terminamos de fabricarlo y pasó nuestro control de calidad. Ahora está listo para despacho.
-      <strong>Muy pronto te contactaremos para coordinar el día y la hora de entrega.</strong>
-    </p>
-
-    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
-      <tr><td style="padding:12px 0;border-bottom:1px solid #f0ebe0;font-size:13px;color:#888;font-family:Arial,sans-serif;width:45%;">Pedido</td>
-          <td style="padding:12px 0;border-bottom:1px solid #f0ebe0;font-size:14px;color:#1a1a1a;font-family:Arial,sans-serif;font-weight:600;">${esc(p.numero)}</td></tr>
-      <tr><td style="padding:12px 0;border-bottom:1px solid #f0ebe0;font-size:13px;color:#888;font-family:Arial,sans-serif;">Producto</td>
-          <td style="padding:12px 0;border-bottom:1px solid #f0ebe0;font-size:14px;color:#1a1a1a;font-family:Arial,sans-serif;">${esc(p.sofa)}${p.cantidad > 1 ? ' × ' + p.cantidad : ''}</td></tr>
-      ${p.material ? `<tr><td style="padding:12px 0;border-bottom:1px solid #f0ebe0;font-size:13px;color:#888;font-family:Arial,sans-serif;">Tela</td>
-          <td style="padding:12px 0;border-bottom:1px solid #f0ebe0;font-size:14px;color:#1a1a1a;font-family:Arial,sans-serif;">${esc(p.material)}</td></tr>` : ''}
-      ${p.fecha_entrega ? `<tr><td style="padding:12px 0;font-size:13px;color:#888;font-family:Arial,sans-serif;">Fecha estimada de entrega</td>
-          <td style="padding:12px 0;font-size:14px;color:#1a1a1a;font-family:Arial,sans-serif;font-weight:600;">${fecha(p.fecha_entrega)}</td></tr>` : ''}
-    </table>
-
-    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f9f6f0;border-left:3px solid #C9A84C;margin-bottom:28px;">
-      <tr><td style="padding:18px 22px;">
-        <p style="margin:0 0 8px;color:#1a1a1a;font-size:11px;letter-spacing:2px;font-family:Arial,sans-serif;font-weight:700;">ANTES DE LA ENTREGA</p>
-        <p style="margin:0 0 6px;color:#555;font-size:13px;font-family:Arial,sans-serif;line-height:1.7;">• Recuerda que el saldo debe estar cancelado antes del despacho.</p>
-        <p style="margin:0 0 6px;color:#555;font-size:13px;font-family:Arial,sans-serif;line-height:1.7;">• <strong>El valor del envío no está incluido y se paga directamente al transportador.</strong></p>
-        <p style="margin:0;color:#555;font-size:13px;font-family:Arial,sans-serif;line-height:1.7;">• Verifica que el sofá pueda ingresar por puertas, escaleras y ascensor.</p>
-      </td></tr>
-    </table>
-
-    <table width="100%" cellpadding="0" cellspacing="0" style="background:#1a1a1a;border-radius:8px;">
-      <tr><td style="padding:26px 24px;text-align:center;">
-        <a href="https://seguimiento.mrchester.com.co" style="display:inline-block;background:#C9A84C;color:#1a1a1a;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:1px;padding:14px 28px;border-radius:6px;">VER EL ESTADO DE MI SOFÁ</a>
-        <p style="margin:12px 0 0;color:#aaa;font-size:12px;font-family:Arial,sans-serif;">¿Preguntas? WhatsApp Pedidos: 323 245 2121</p>
-      </td></tr>
-    </table>
-  </td></tr>
-
-  <tr><td style="background-color:#111;padding:20px 40px;text-align:center;border-radius:0 0 8px 8px;">
-    <p style="margin:0 0 4px;color:#C9A84C;font-size:11px;letter-spacing:2px;font-family:Arial,sans-serif;">MR. CHESTER EXPORT S.A.S.</p>
-    <p style="margin:0;color:#555;font-size:11px;font-family:Arial,sans-serif;">Centro de Experiencia: Cra 19A #85-69, Bogotá</p>
-  </td></tr>
-
-</table>
-</td></tr>
-</table>
-</body></html>`
+  const nombre = esc((p.nombre || '').split(' ')[0] || '')
+  return correoMarca({
+    eyebrow: `PEDIDO ${esc(p.numero)} · LISTO`,
+    titulo: '¡Está listo!<br>Abre espacio.',
+    subtitulo: 'Terminamos tu sofá y pasó nuestro control de calidad.',
+    cuerpo:
+      parrafo(`${nombre ? 'Hola, ' + nombre + '. ' : ''}Tu sofá ya está listo para despacho. <strong>Muy pronto te contactamos para coordinar el día y la hora de entrega.</strong>`) +
+      tarjeta('TU SOFÁ', [
+        ['Pedido', esc(p.numero)],
+        ['Modelo', esc(p.sofa) + (p.cantidad > 1 ? ' × ' + p.cantidad : '')],
+        p.material ? ['Material', esc(p.material)] : null,
+        p.fecha_entrega ? ['Entrega estimada', fecha(p.fecha_entrega)] : null,
+      ]) +
+      lista('Antes de la entrega:', [
+        'El saldo debe estar cancelado antes del despacho.',
+        '<strong>El valor del envío no está incluido</strong> y se paga directamente al transportador.',
+        'Verifica que el sofá pueda entrar por puertas, escaleras y ascensor.',
+      ]) +
+      boton(URL_SEGUIMIENTO, 'Ver mi sofá'),
+    posdata: 'Si el sofá viejo se pone celoso, es normal. Ya se le pasará.',
+    firma: 'rebelde',
+  })
 }
 
 export default async function handler(req, res) {
