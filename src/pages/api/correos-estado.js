@@ -8,6 +8,7 @@ const INTERNOS = ['josephtoledo@gmail.com', 'mrchestercolombia@gmail.com']
 
 function tipoDe(asunto) {
   const a = String(asunto || '').toLowerCase()
+  if (a.includes('navidad')) return 'navidad'
   if (a.includes('disculpa')) return 'disculpa'
   if (a.includes('corrección de tu fecha')) return 'correccion'
   if (a.includes('buena noticia')) return 'comunicado'

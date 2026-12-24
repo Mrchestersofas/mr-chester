@@ -28,6 +28,7 @@ export default function AtencionSolicitudes({ todos }) {
   const nuevas = (lista || []).filter(s => s.estado === 'nueva').length
   return (
     <div className='space-y-4'>
+      <Navidad />
       <Comunicado todos={todos} />
       <EstadoCorreos />
       <div className='card space-y-3'>
@@ -88,6 +89,54 @@ function Solicitud({ s, recargar }) {
 
 function BorrarEjemplo({ id, recargar }) {
   return <button type='button' className='text-xs text-gray-500 underline' onClick={async () => { await supabase.from('solicitudes_cliente').delete().eq('id', id).eq('ejemplo', true); recargar() }}>Borrar este ejemplo</button>
+}
+
+// Saludo de Navidad 2026: a los clientes con pedidos entregados
+const TIPO_NAVIDAD = 'navidad_2026'
+function Navidad() {
+  const [datos, setDatos] = useState(null)
+  const [estado, setEstado] = useState('')
+  const [avance, setAvance] = useState({ hechos: 0, total: 0, errores: [] })
+  async function cargar() {
+    const [{ data: ya }, { data: entregados }] = await Promise.all([
+      supabase.from('comunicados_cliente').select('cliente_id').eq('tipo', TIPO_NAVIDAD),
+      supabase.from('pedidos').select('cliente_id, cliente:clientes(email)').eq('estado', 'entregado'),
+    ])
+    const yaSet = new Set((ya || []).map(x => x.cliente_id))
+    const ids = [...new Set((entregados || []).filter(p => String(p.cliente?.email || '').trim()).map(p => p.cliente_id))]
+    setDatos({ yaSet, ids })
+  }
+  useEffect(() => { cargar() }, [])
+  async function enviar() {
+    const pendientes = datos.ids.filter(id => !datos.yaSet.has(id))
+    if (!pendientes.length) return
+    setEstado('enviando'); setAvance({ hechos: 0, total: pendientes.length, errores: [] })
+    const errores = []
+    for (let i = 0; i < pendientes.length; i += 10) {
+      const lote = pendientes.slice(i, i + 10)
+      const r = await fetch('/api/navidad', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await token() }, body: JSON.stringify({ cliente_ids: lote }) }).then(r => r.json()).catch(e => ({ ok: false, detalle: e.message }))
+      if (!r.ok) errores.push(r.detalle || 'Error'); else (r.resultados || []).filter(x => !x.ok).forEach(x => errores.push(x.detalle))
+      setAvance({ hechos: Math.min(i + lote.length, pendientes.length), total: pendientes.length, errores: [...errores] })
+    }
+    setEstado(errores.length ? 'con_errores' : 'ok')
+    cargar()
+  }
+  if (!datos) return <div className='card text-sm text-gray-500'>Cargando saludo de Navidad…</div>
+  const faltan = datos.ids.filter(id => !datos.yaSet.has(id)).length
+  return (
+    <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#123B2C', background: '#EEF5F0' }}>
+      <p className='font-semibold'>🎄 Saludo de Navidad · clientes con sofá entregado</p>
+      <p className='text-xs text-gray-600'>Les da las gracias por elegirnos, les pide perdón de corazón si en algún momento no los atendimos como merecían y les desea feliz Navidad y próspero 2027. Firmado por El equipo de Mr. Chester. Nunca se le envía dos veces al mismo cliente.</p>
+      <a href='/api/navidad-vista' target='_blank' rel='noreferrer' className='text-sm underline' style={{ color: '#123B2C' }}>👀 Ver cómo se ve el correo</a>
+      <button type='button' className='btn w-full justify-center' disabled={estado === 'enviando' || !faltan} onClick={enviar}>
+        🎄 Enviar a los clientes entregados ({faltan} pendientes)
+      </button>
+      {estado === 'enviando' && <p className='text-sm'>Enviando… {avance.hechos} de {avance.total}</p>}
+      {estado === 'ok' && <p className='text-sm text-green-700'>✓ Enviados {avance.total} correos. ¡Feliz Navidad!</p>}
+      {estado === 'con_errores' && <p className='text-sm text-red-600'>Se enviaron con {avance.errores.length} errores: {avance.errores.slice(0, 3).join(' · ')}</p>}
+      <p className='text-xs text-gray-500'>Ya lo recibieron: {datos.yaSet.size} clientes.</p>
+    </div>
+  )
 }
 
 // Comunicado: la nueva forma de atención al cliente
@@ -161,7 +210,7 @@ const ESTADOS = {
   bounced: ['⚠️', 'Rebotó', 'text-red-600'],
   complained: ['🚫', 'Lo marcó como spam', 'text-red-600'],
 }
-const TIPOS_CORREO = [['disculpa', 'Disculpas'], ['comunicado', 'Comunicado'], ['correccion', 'Corrección de fecha'], ['solicitud', 'Solicitudes'], ['todos', 'Todos']]
+const TIPOS_CORREO = [['navidad', 'Navidad'], ['disculpa', 'Disculpas'], ['comunicado', 'Comunicado'], ['correccion', 'Corrección de fecha'], ['solicitud', 'Solicitudes'], ['todos', 'Todos']]
 function EstadoCorreos() {
   const [abierto, setAbierto] = useState(false)
   const [datos, setDatos] = useState(null)
