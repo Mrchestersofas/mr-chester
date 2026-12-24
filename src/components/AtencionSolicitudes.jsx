@@ -29,6 +29,7 @@ export default function AtencionSolicitudes({ todos }) {
   return (
     <div className='space-y-4'>
       <Comunicado todos={todos} />
+      <EstadoCorreos />
       <div className='card space-y-3'>
         <div className='flex items-center justify-between gap-2'>
           <h2 className='font-semibold'>📨 Solicitudes de clientes</h2>
@@ -146,6 +147,61 @@ function Comunicado({ todos }) {
       {estado === 'ok' && <p className='text-sm text-green-700'>✓ Enviados {avance.total} correos.</p>}
       {estado === 'con_errores' && <p className='text-sm text-red-600'>Se enviaron con {avance.errores.length} errores: {avance.errores.slice(0, 3).join(' · ')}</p>}
       <p className='text-xs text-gray-500'>Ya lo recibieron: {datos.yaSet.size} clientes.</p>
+    </div>
+  )
+}
+
+// Estado de los correos enviados a clientes (consulta a Resend)
+const ESTADOS = {
+  clicked: ['👆', 'Hizo clic', 'text-green-700'],
+  opened: ['👀', 'Lo abrió', 'text-green-700'],
+  delivered: ['📬', 'Entregado', 'text-gray-700'],
+  sent: ['📤', 'Enviado', 'text-gray-500'],
+  delivery_delayed: ['⏳', 'Demorado', 'text-amber-600'],
+  bounced: ['⚠️', 'Rebotó', 'text-red-600'],
+  complained: ['🚫', 'Lo marcó como spam', 'text-red-600'],
+}
+const TIPOS_CORREO = [['disculpa', 'Disculpas'], ['comunicado', 'Comunicado'], ['correccion', 'Corrección de fecha'], ['solicitud', 'Solicitudes'], ['todos', 'Todos']]
+function EstadoCorreos() {
+  const [abierto, setAbierto] = useState(false)
+  const [datos, setDatos] = useState(null)
+  const [cargando, setCargando] = useState(false)
+  const [tipo, setTipo] = useState('disculpa')
+  async function cargar() {
+    setCargando(true)
+    const r = await fetch('/api/correos-estado', { headers: { Authorization: 'Bearer ' + await token() } }).then(r => r.json()).catch(e => ({ ok: false, detalle: e.message }))
+    setDatos(r); setCargando(false)
+  }
+  if (!abierto) return <button type='button' className='btn w-full justify-center' onClick={() => { setAbierto(true); cargar() }}>📬 ¿Quién abrió los correos?</button>
+  const lista = (datos?.correos || []).filter(c => tipo === 'todos' || c.tipo === tipo)
+  const cuenta = k => lista.filter(c => c.estado === k).length
+  const abrieron = cuenta('opened') + cuenta('clicked')
+  return (
+    <div className='card space-y-3'>
+      <div className='flex items-center justify-between gap-2'>
+        <h2 className='font-semibold'>📬 Estado de los correos</h2>
+        <button type='button' className='btn' onClick={cargar} disabled={cargando}>{cargando ? 'Cargando…' : '🔄 Actualizar'}</button>
+      </div>
+      <div className='flex flex-wrap gap-2'>
+        {TIPOS_CORREO.map(([k, l]) => <button key={k} type='button' onClick={() => setTipo(k)} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${tipo === k ? 'bg-gray-900 text-white' : 'border border-gray-200 bg-white text-gray-600'}`}>{l}</button>)}
+      </div>
+      {datos && !datos.ok && <p className='rounded-lg bg-red-50 p-3 text-sm text-red-700'>{datos.detalle}</p>}
+      {datos?.ok && <>
+        <div className='grid grid-cols-3 gap-2 text-center'>
+          <div className='rounded-lg bg-gray-50 p-2'><p className='text-xl font-bold'>{lista.length}</p><p className='text-xs text-gray-500'>enviados</p></div>
+          <div className='rounded-lg bg-green-50 p-2'><p className='text-xl font-bold text-green-700'>{abrieron}</p><p className='text-xs text-gray-500'>abiertos o clic</p></div>
+          <div className='rounded-lg bg-red-50 p-2'><p className='text-xl font-bold text-red-600'>{cuenta('bounced') + cuenta('complained')}</p><p className='text-xs text-gray-500'>rebotaron</p></div>
+        </div>
+        <p className='text-xs text-gray-500'>"Abierto" solo aparece si está activado Open tracking en Resend, y no es 100% exacto: iPhone a veces lo marca solo. El clic sí es seguro.</p>
+        <div className='divide-y rounded-lg border'>
+          {lista.map(c => { const [ico, txt, cls] = ESTADOS[c.estado] || ['•', c.estado, 'text-gray-500']; return (
+            <div key={c.id} className='flex items-center justify-between gap-2 p-2 text-sm'>
+              <div className='min-w-0'><p className='truncate font-medium'>{c.cliente || c.para}</p><p className='truncate text-xs text-gray-500'>{c.para} · {new Date(c.fecha).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}</p></div>
+              <span className={`flex-none text-xs font-semibold ${cls}`}>{ico} {txt}</span>
+            </div>) })}
+          {!lista.length && <p className='p-3 text-center text-sm text-gray-500'>No hay correos de este tipo en los últimos envíos.</p>}
+        </div>
+      </>}
     </div>
   )
 }
