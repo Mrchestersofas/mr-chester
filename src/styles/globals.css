@@ -1,42 +1,57 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --chester-purple: #7F77DD;
-  --chester-purple-dark: #534AB7;
-  --chester-purple-light: #EEEDFE;
+  /* Nueva imagen Mr. Chester 2027: verde inglés, crema y lima (manual de marca) */
+  --verde: #1F3B32;
+  --verde-2: #2E5045;
+  --crema: #F2EEE5;
+  --lima: #C9EE3A;
+  --lima-oscuro: #7E9C12;
+  --tinta-suave: #5B6B63;
+  /* nombres viejos, apuntan a los colores nuevos */
+  --chester-purple: var(--verde);
+  --chester-purple-dark: #16302A;
+  --chester-purple-light: #E6EEE9;
 }
 
 * { box-sizing: border-box; }
 
 body {
-  font-family: 'Inter', system-ui, sans-serif;
-  background: #F8F7FC;
-  color: #1a1a2e;
+  font-family: 'Schibsted Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: #F6F3EC;
+  color: #161616;
 }
+h1, h2, h3 { letter-spacing: -0.02em; }
 
 .sidebar-link {
-  @apply flex items-center gap-3 px-4 py-2.5 text-sm text-gray-500 border-l-2 border-transparent transition-all duration-150 cursor-pointer hover:bg-white hover:text-gray-800;
+  @apply flex items-center gap-3 px-4 py-2.5 text-sm border-l-2 border-transparent transition-all duration-150 cursor-pointer;
+  color: rgba(242, 238, 229, 0.72);
 }
+.sidebar-link:hover { background: rgba(255, 255, 255, 0.06); color: var(--crema); }
 .sidebar-link.active {
-  @apply bg-white text-gray-900 font-medium border-l-2;
-  border-color: var(--chester-purple);
-  color: var(--chester-purple-dark);
+  @apply font-semibold border-l-2;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--lima);
+  color: var(--crema);
 }
+.sidebar-link.active svg { color: var(--lima); }
 
 .btn {
   @apply inline-flex items-center gap-2 px-4 py-2 text-sm border border-gray-200 rounded-lg bg-white text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer;
 }
 .btn-primary {
-  @apply text-white border-transparent hover:opacity-90;
+  @apply border-transparent font-semibold;
+  color: var(--crema);
   background: var(--chester-purple);
 }
 .btn-primary:hover { background: var(--chester-purple-dark); }
 
 .card {
-  @apply bg-white border border-gray-100 rounded-xl p-5;
+  @apply bg-white border rounded-2xl p-5;
+  border-color: #E8E3D8;
 }
 
 .badge {

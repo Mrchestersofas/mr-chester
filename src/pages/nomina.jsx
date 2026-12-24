@@ -283,16 +283,16 @@ async function dibujar(e, pg) {
   filas.push(['Fecha de pago', fLarga(pg.fecha_pago)], ['Medio', (MEDIOS.find(m => m[0] === pg.medio) || [0, pg.medio || ''])[1]])
   const x0 = 70, y0 = 450, cw = W - 140, ch = 300 + filas.length * 72 + 150
   const H = Math.max(1500, y0 + ch + 420)
-  const ORO = '#C9A84C', NEGRO = '#1a1a1a', CREMA = '#f4f1eb', GRIS = '#6b6b6b'
+  const ORO = '#C9EE3A', NEGRO = '#1F3B32', CREMA = '#F2EEE5', GRIS = '#5B6B63', LIMA_OSC = '#7E9C12' // nueva imagen
+  try { await document.fonts.load("900 76px 'Schibsted Grotesk'"); await document.fonts.load("700 28px 'Schibsted Grotesk'") } catch (e) {}
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d')
-  const serif = 'Georgia, "Times New Roman", serif', sans = 'Helvetica, Arial, sans-serif'
+  const serif = "'Schibsted Grotesk', Helvetica, Arial, sans-serif", sans = "'Schibsted Grotesk', Helvetica, Arial, sans-serif"
   g.fillStyle = CREMA; g.fillRect(0, 0, W, H)
   g.fillStyle = NEGRO; g.fillRect(0, 0, W, 330)
-  try { const logo = await cargarImagen('/logo-mrchester.png'); const lw = 400, lh = logo.height * (lw / logo.width); g.drawImage(logo, (W - lw) / 2, 50, lw, lh) } catch (er) {}
   g.textAlign = 'center'; g.fillStyle = ORO
-  g.font = `bold 76px ${serif}`; g.fillText('M R .  C H E S T E R', W / 2, 220)
-  g.font = `24px ${sans}`; g.fillText('S O F Á S   Q U E   H A B L A N   D E   T I', W / 2, 270)
+  g.font = `900 92px ${serif}`; { const _t = 'MR. CHESTER', _w = g.measureText(_t).width; g.fillStyle = CREMA; g.fillText(_t, W / 2 - 14, 205); g.fillStyle = ORO; g.beginPath(); g.arc(W / 2 - 14 + _w / 2 + 14, 195, 12, 0, 7); g.fill(); g.fillStyle = CREMA }
+  g.font = `bold 24px ${sans}`; g.fillText('T H E   S O F A   C O M P A N Y', W / 2, 258)
   g.fillStyle = ORO; g.fillRect(0, 330, W, 70)
   g.fillStyle = NEGRO; g.font = `bold 28px ${sans}`; g.fillText('C O M P R O B A N T E   D E   N Ó M I N A', W / 2, 376)
 
@@ -303,7 +303,7 @@ async function dibujar(e, pg) {
   let nom = e.nombre; while (g.measureText(nom).width > cw - 100 && nom.length > 4) nom = nom.slice(0, -1)
   g.fillText(nom, x0 + 50, y0 + 150)
   g.fillStyle = GRIS; g.font = `30px ${sans}`; g.fillText(String(e.cargo || '').toUpperCase(), x0 + 50, y0 + 200)
-  g.fillStyle = ORO; g.fillRect(x0 + 50, y0 + 230, 90, 4)
+  g.fillStyle = LIMA_OSC; g.fillRect(x0 + 50, y0 + 230, 90, 4)
   let y = y0 + 300
   filas.forEach(([k, v]) => {
     g.fillStyle = GRIS; g.font = `28px ${sans}`; g.textAlign = 'left'; g.fillText(k, x0 + 50, y)
@@ -321,7 +321,7 @@ async function dibujar(e, pg) {
   palabras.forEach(w => { const t = l ? l + ' ' + w : w; if (g.measureText(t).width > W - 200) { lineas.push(l); l = w } else l = t })
   if (l) lineas.push(l)
   let my = y0 + ch + 100
-  g.fillStyle = ORO; g.font = `bold 34px ${sans}`; g.fillText(`¡Gracias, ${primerNombre(e.nombre)}!`, W / 2, my); my += 60
+  g.fillStyle = NEGRO; g.font = `900 34px ${sans}`; g.fillText(`¡Gracias, ${primerNombre(e.nombre)}!`, W / 2, my); my += 60
   g.fillStyle = NEGRO; g.font = `italic 32px ${serif}`
   lineas.forEach(t => { g.fillText(t, W / 2, my); my += 46 })
   if (pg.nota) { g.fillStyle = GRIS; g.font = `26px ${sans}`; g.fillText(pg.nota.slice(0, 70), W / 2, my + 20) }

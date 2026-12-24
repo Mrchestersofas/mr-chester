@@ -5,7 +5,7 @@ export const ETAPAS_FAB = [
   { key: 'cola', label: 'Programación', corto: 'Programado', color: '#6b7280' },
   { key: 'estructura', label: 'Esqueletería', corto: 'Esqueletería', color: '#b45309' },
   { key: 'espumado', label: 'Espumado', corto: 'Espumado', color: '#2563eb' },
-  { key: 'corte_tela', label: 'Corte y costura', corto: 'Corte y costura', color: '#7c3aed' },
+  { key: 'corte_tela', label: 'Corte y costura', corto: 'Corte y costura', color: '#1F3B32' },
   { key: 'tapizado', label: 'Tapizado', corto: 'Tapizado', color: '#db2777' },
   { key: 'terminado', label: 'Terminado', corto: 'Terminado', color: '#4f46e5' },
   { key: 'despacho', label: 'Despacho', corto: 'Listo', color: '#15803d' },

@@ -40,7 +40,7 @@ export default async function handler(req, res) {
             <div style="background:#fff;padding:24px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 8px 8px;color:#374151;font-size:14px;line-height:1.7">
               <p>El pedido <b>${p.pedido.numero}</b> (${p.pedido.tipo_sofa}, ${p.pedido.cliente?.nombre || ''}) se prometió para el <b>${fecha(p.prometida)}</b>.</p>
               <p>Con los cupos de la fábrica se fabrica el <b>${fecha(p.dia_inicio)}</b>, queda listo el <b>${fecha(p.listo)}</b> y la entrega real sería el <b style="color:#dc2626">${fecha(p.entrega_max)}</b>.</p>
-              <p><a href="https://mrchester-produccion.vercel.app/programacion" style="color:#6d28d9;font-weight:bold">Abrir Programación</a> para reprogramarlo o mover la fecha.</p>
+              <p><a href="https://mrchester-produccion.vercel.app/programacion" style="color:#16302A;font-weight:bold">Abrir Programación</a> para reprogramarlo o mover la fecha.</p>
             </div>
           </div>`,
         })

@@ -639,8 +639,9 @@ function cargarImagen(src) { return new Promise((ok, mal) => { const i = new Ima
 
 async function dibujarRemision(rem, cliente) {
   const items = rem.items || []
-  const ORO = '#C9A84C', NEGRO = '#1a1a1a', CREMA = '#f4f1eb', GRIS = '#6b6b6b'
-  const serif = 'Georgia, "Times New Roman", serif', sans = 'Helvetica, Arial, sans-serif'
+  const ORO = '#C9EE3A', NEGRO = '#1F3B32', CREMA = '#F2EEE5', GRIS = '#5B6B63', LIMA_OSC = '#7E9C12' // nueva imagen
+  try { await document.fonts.load("900 76px 'Schibsted Grotesk'"); await document.fonts.load("700 28px 'Schibsted Grotesk'") } catch (e) {}
+  const serif = "'Schibsted Grotesk', Helvetica, Arial, sans-serif", sans = "'Schibsted Grotesk', Helvetica, Arial, sans-serif"
   const W = 1080, x0 = 70, y0 = 450, cw = W - 140
   const filas = [
     ...items.map(i => [`${i.tipo_sofa}${i.cantidad > 1 ? ` × ${i.cantidad}` : ''}`, i.material || '']),
@@ -658,10 +659,9 @@ async function dibujarRemision(rem, cliente) {
 
   g.fillStyle = CREMA; g.fillRect(0, 0, W, H)
   g.fillStyle = NEGRO; g.fillRect(0, 0, W, 330)
-  try { const logo = await cargarImagen('/logo-mrchester.png'); const lw = 400; g.drawImage(logo, (W - lw) / 2, 50, lw, logo.height * (lw / logo.width)) } catch (e) { /* sin logo */ }
   g.textAlign = 'center'; g.fillStyle = ORO
-  g.font = `bold 76px ${serif}`; g.fillText('M R .  C H E S T E R', W / 2, 220)
-  g.font = `24px ${sans}`; g.fillText('S O F Á S   Q U E   H A B L A N   D E   T I', W / 2, 270)
+  g.font = `900 92px ${serif}`; { const _t = 'MR. CHESTER', _w = g.measureText(_t).width; g.fillStyle = CREMA; g.fillText(_t, W / 2 - 14, 205); g.fillStyle = ORO; g.beginPath(); g.arc(W / 2 - 14 + _w / 2 + 14, 195, 12, 0, 7); g.fill(); g.fillStyle = CREMA }
+  g.font = `bold 24px ${sans}`; g.fillText('T H E   S O F A   C O M P A N Y', W / 2, 258)
   g.fillStyle = ORO; g.fillRect(0, 330, W, 70)
   g.fillStyle = NEGRO; g.font = `bold 28px ${sans}`; g.fillText('R E M I S I Ó N   D E   D E S P A C H O', W / 2, 376)
 
@@ -671,7 +671,7 @@ async function dibujarRemision(rem, cliente) {
   g.fillStyle = NEGRO; g.font = `bold 80px ${serif}`; g.fillText(rem.numero || '', x0 + 50, y0 + 155)
   g.fillStyle = GRIS; g.font = `30px ${sans}`; g.fillText(corta(String(cliente?.nombre || '').toUpperCase(), cw - 100), x0 + 50, y0 + 205)
   g.font = `24px ${sans}`; if (dir) g.fillText(corta(dir, cw - 100), x0 + 50, y0 + 245)
-  g.fillStyle = ORO; g.fillRect(x0 + 50, y0 + 270, 90, 4)
+  g.fillStyle = LIMA_OSC; g.fillRect(x0 + 50, y0 + 270, 90, 4)
   let y = y0 + 335
   filas.forEach(([k, v]) => {
     g.fillStyle = GRIS; g.font = `28px ${sans}`; g.textAlign = 'left'; g.fillText(corta(k, cw / 2 - 40), x0 + 50, y)

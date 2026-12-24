@@ -99,7 +99,7 @@ export default async function handler(req, res) {
       <div style="background:#f9f6f0;border-left:3px solid #C9A84C;padding:16px 20px;border-radius:0 6px 6px 0;">
         <p style="margin:0;color:#555;font-size:13px;line-height:1.7;">
           Ingresa al sistema para gestionar las compras:
-          <a href="https://mrchester-produccion.vercel.app/compras" style="color:#6d28d9;font-weight:600;">mrchester-produccion.vercel.app/compras</a>
+          <a href="https://mrchester-produccion.vercel.app/compras" style="color:#16302A;font-weight:600;">mrchester-produccion.vercel.app/compras</a>
         </p>
       </div>
     </td>

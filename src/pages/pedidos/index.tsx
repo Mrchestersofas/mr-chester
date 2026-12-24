@@ -646,7 +646,7 @@ function ModalEditar({ pedido, onClose, onGuardado }: { pedido: Pedido, onClose:
         ) : <p className="text-xs text-gray-500">El cliente no tiene correo registrado: agrégalo abajo, guarda y vuelve a abrir.</p>}
 
         {c.email && (
-          <div className="rounded-xl border p-3 space-y-2" style={{ borderColor: '#C9A84C', background: '#FBF7EC' }}>
+          <div className="rounded-xl border p-3 space-y-2" style={{ borderColor: '#1F3B32', background: '#EEF3EF' }}>
             <p className="text-sm font-semibold text-gray-800">🤎 Disculpa de fin de año</p>
             {yaDisc || disc === 'ya' ? <p className="text-sm text-green-700">✓ Ya se le envió la disculpa a este pedido.</p> : <>
               <p className="text-xs text-gray-600">{saldoP > 0 ? <>Saldo {pesos(saldoP)} → con el 10%: <strong>{pesos(saldoP - Math.round(saldoP * 0.10))}</strong></> : <>Ya está pago: se le ofrece <strong>transporte gratis</strong>.</>} {fechaDisc && <>· Nueva entrega: <strong>{fechaDisc}</strong></>}</p>

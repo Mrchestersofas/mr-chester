@@ -7,7 +7,7 @@ export default function Document(props: DocumentProps) {
     <Html lang="es">
       <Head>
         <link rel="manifest" href={nuts ? '/nuts-manifest.json' : '/manifest.json'} />
-        <meta name="theme-color" content={nuts ? '#663D1F' : '#1a1a1a'} />
+        <meta name="theme-color" content={nuts ? '#663D1F' : '#1F3B32'} />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black" />
         <meta name="apple-mobile-web-app-title" content={nuts ? 'Mr. Nuts' : 'Mr. Chester'} />

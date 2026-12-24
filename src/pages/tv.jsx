@@ -36,12 +36,12 @@ function TV() {
     try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen() } catch (e) {}
   }
 
-  const fondo = { minHeight: '100vh', background: '#0b0b0f', color: '#f5f5f5' }
+  const fondo = { minHeight: '100vh', background: '#10231D', color: '#f5f5f5' }
   if (sesion === undefined) return <div style={fondo} className='p-10 text-2xl text-gray-400'>Cargando…</div>
   if (!sesion || !PERMITIDOS.includes(sesion.user?.email)) return (
     <div style={fondo} className='p-10'>
       <p className='text-2xl mb-4'>Para ver la fábrica en este televisor, primero entra al ERP en este navegador.</p>
-      <Link href='/' className='inline-block rounded-xl px-6 py-3 text-xl font-bold' style={{ background: '#C9A84C', color: '#111' }}>Entrar al ERP</Link>
+      <Link href='/' className='inline-block rounded-xl px-6 py-3 text-xl font-bold' style={{ background: '#C9EE3A', color: '#111' }}>Entrar al ERP</Link>
     </div>
   )
 
@@ -53,9 +53,8 @@ function TV() {
       <Head><title>En vivo · Mr. Chester</title></Head>
       <header className='flex items-center justify-between mb-4'>
         <div className='flex items-center gap-4'>
-          <img src='/logo-mrchester.png' alt='' style={{ height: 48, width: 56, objectFit: 'cover' }} />
           <div>
-            <div style={{ color: '#C9A84C', fontFamily: 'Georgia, serif', fontWeight: 700, letterSpacing: 6, fontSize: 28, lineHeight: 1 }}>MR. CHESTER</div>
+            <div style={{ color: '#F2EEE5', fontWeight: 900, letterSpacing: '-0.035em', fontSize: 34, lineHeight: 1 }}>MR. CHESTER<span style={{ color: '#C9EE3A' }}>.</span></div>
             <div className='text-sm uppercase tracking-widest text-gray-400 mt-1'>Panel en vivo</div>
           </div>
         </div>
@@ -84,7 +83,7 @@ function TV() {
       </div>
       <div className='fixed bottom-3 left-1/2 -translate-x-1/2 flex gap-2'>
         {['Comercial', 'Mr. Nuts · Günter', 'Fábrica', 'Pagos'].map((t, i) => (
-          <button key={t} onClick={() => { setPagina(i); setPausa(Date.now() + 120000) }} className='rounded-full px-3 py-1 text-xs border' style={{ borderColor: pagina === i ? '#C9A84C' : '#333', color: pagina === i ? '#C9A84C' : '#777' }}>{t}</button>
+          <button key={t} onClick={() => { setPagina(i); setPausa(Date.now() + 120000) }} className='rounded-full px-3 py-1 text-xs border' style={{ borderColor: pagina === i ? '#C9EE3A' : '#333', color: pagina === i ? '#C9A84C' : '#777' }}>{t}</button>
         ))}
       </div>
     </div>

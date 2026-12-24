@@ -703,29 +703,24 @@ async function dibujarComprobante(pedido, cliente, lista = []) {
   // Con varios productos, cada uno ocupa una fila (en vez de Referencia + Tela)
   const extra = lista.length > 1 ? (lista.length - 2) * 78 : 0
   const W = 1080, H = (Number(pedido.abono || 0) > 0 ? 1560 : 1400) + 250 + extra
-  const ORO = '#C9A84C', NEGRO = '#1a1a1a', CREMA = '#f4f1eb', GRIS = '#6b6b6b'
+  const ORO = '#C9EE3A', NEGRO = '#1F3B32', CREMA = '#F2EEE5', GRIS = '#5B6B63', LIMA_OSC = '#7E9C12' // nueva imagen
+  try { await document.fonts.load("900 76px 'Schibsted Grotesk'"); await document.fonts.load("700 28px 'Schibsted Grotesk'") } catch (e) {}
   const c = document.createElement('canvas')
   c.width = W; c.height = H
   const g = c.getContext('2d')
-  const serif = 'Georgia, "Times New Roman", serif'
-  const sans = 'Helvetica, Arial, sans-serif'
+  const serif = "'Schibsted Grotesk', Helvetica, Arial, sans-serif"
+  const sans = serif
 
   // Fondo
   g.fillStyle = CREMA; g.fillRect(0, 0, W, H)
 
   // Encabezado negro con logo
   g.fillStyle = NEGRO; g.fillRect(0, 0, W, 330)
-  try {
-    const logo = await cargarImagen('/logo-mrchester.png')
-    const lw = 400, lh = logo.height * (lw / logo.width)
-    g.drawImage(logo, (W - lw) / 2, 50, lw, lh)
-  } catch (e) { /* sin logo, sigue con el texto */ }
   g.textAlign = 'center'
   g.fillStyle = ORO
-  g.font = `bold 76px ${serif}`
-  g.fillText('M R .  C H E S T E R', W / 2, 220)
-  g.font = `24px ${sans}`
-  g.fillText('S O F Á S   Q U E   H A B L A N   D E   T I', W / 2, 270)
+  g.font = `900 92px ${serif}`; { const _t = 'MR. CHESTER', _w = g.measureText(_t).width; g.fillStyle = CREMA; g.fillText(_t, W / 2 - 14, 205); g.fillStyle = ORO; g.beginPath(); g.arc(W / 2 - 14 + _w / 2 + 14, 195, 12, 0, 7); g.fill(); g.fillStyle = CREMA }
+  g.font = `bold 24px ${sans}`
+  g.fillText('T H E   S O F A   C O M P A N Y', W / 2, 258)
 
   // Franja dorada
   g.fillStyle = ORO; g.fillRect(0, 330, W, 70)
@@ -746,7 +741,7 @@ async function dibujarComprobante(pedido, cliente, lista = []) {
   g.fillStyle = GRIS; g.font = `30px ${sans}`
   g.fillText(String(cliente?.nombre || '').toUpperCase().slice(0, 40), x0 + 50, y0 + 210)
 
-  g.fillStyle = ORO; g.fillRect(x0 + 50, y0 + 240, 90, 4)
+  g.fillStyle = LIMA_OSC; g.fillRect(x0 + 50, y0 + 240, 90, 4)
 
   const abono = Number(pedido.abono || 0)
   const saldo = Number(pedido.precio_venta) - abono

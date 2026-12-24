@@ -181,7 +181,7 @@ function Comunicado({ todos }) {
   const faltanDisc = datos.disc.filter(id => !datos.yaSet.has(id)).length
   const faltanTodos = [...new Set([...datos.disc, ...datos.activos])].filter(id => !datos.yaSet.has(id)).length
   return (
-    <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#C9A84C', background: '#FBF7EC' }}>
+    <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#1F3B32', background: '#EEF3EF' }}>
       <p className='font-semibold'>📢 Comunicado: nuestra nueva atención al cliente</p>
       <p className='text-xs text-gray-600'>Reconoce que la comunicación ha fallado y presenta los 4 canales: seguimiento en línea, avisos por correo, preguntas con radicado (respuesta en 1 día hábil) y WhatsApp 323 245 2121 solo para coordinar entregas. A quien recibió la disculpa, le corrige el número de WhatsApp. Nunca se le envía dos veces al mismo cliente.</p>
       <div className='grid gap-2 sm:grid-cols-2'>

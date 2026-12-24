@@ -332,7 +332,7 @@ function Retrasado({ x, hoy, recargar, medios, usados, modo: modoInicial = 'disc
             const r = resumenDisculpa(x.items.map(i => i.pedido))
             const fechaMal = !fecha || fecha < hoy
             return (
-              <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#C9A84C', background: '#FBF7EC' }}>
+              <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#1F3B32', background: '#EEF3EF' }}>
                 <p className='text-sm font-semibold text-gray-800'>🤎 Disculpa de fin de año por correo</p>
                 {disc === 'ya' || disc === 'ok' ? <>
                   {disc === 'ya' && <p className='text-sm text-green-700'>✓ Este pedido ya tiene la disculpa.</p>}
@@ -430,7 +430,7 @@ function EstadosCliente({ todos, recargar }) {
                 <button className='btn w-full justify-center' onClick={() => { setConfirmar(null); setResultado(null) }}>Cerrar</button>
               </> : <>
                 {email ? (
-                  <button disabled={!!guardando} onClick={() => poner(x, k, true)} className='w-full rounded-xl py-3 px-4 font-semibold text-left' style={{ background: '#1a1a1a', color: '#C9A84C' }}>
+                  <button disabled={!!guardando} onClick={() => poner(x, k, true)} className='w-full rounded-xl py-3 px-4 font-semibold text-left' style={{ background: '#1F3B32', color: '#F2EEE5' }}>
                     <div>📧 Cambiar y avisarle por correo</div>
                     <div className='text-xs font-normal opacity-80'>Le llega a {email}</div>
                   </button>

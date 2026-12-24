@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase'
 const ETAPAS = [
   { k: 'nuevo', l: 'Nuevo', c: '#6b7280' },
   { k: 'contactado', l: 'Contactado', c: '#2563eb' },
-  { k: 'cotizado', l: 'Cotizado', c: '#7c3aed' },
+  { k: 'cotizado', l: 'Cotizado', c: '#1F3B32' },
   { k: 'negociando', l: 'Negociando', c: '#d97706' },
   { k: 'ganado', l: 'Ganado', c: '#15803d' },
   { k: 'perdido', l: 'Perdido', c: '#b91c1c' },

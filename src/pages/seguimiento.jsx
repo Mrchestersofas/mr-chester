@@ -6,20 +6,20 @@ import { supabase } from '@/lib/supabase'
    y las novedades de su sofá. La consulta la hace la función seguimiento_por_cedula,
    que devuelve solo datos no sensibles (sin dirección, teléfono ni valores). */
 
-const ORO = '#C9A84C'
-const NEGRO = '#1a1a1a'
+// Nueva imagen 2027: verde inglés, crema y lima
+const VERDE = '#1F3B32', CREMA = '#F2EEE5', LIMA = '#C9EE3A', NEGRO = '#161616', SUAVE = '#5B6B63', LINEA = '#E2DCCF'
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
 // Lo que ve el cliente: 5 estados sencillos. Atención al cliente los mueve a mano;
 // si la fábrica va más adelante, se muestra el de la fábrica (nunca se devuelve).
 const PASOS = [
-  { key: 'confirmado', label: 'Pedido confirmado', desc: 'Recibimos tu pedido y separamos tu cupo de fabricación.' },
-  { key: 'fabricacion', label: 'En fabricación', desc: 'Nuestros artesanos están haciendo tu sofá a mano.' },
-  { key: 'terminando', label: 'Terminando', desc: 'Estamos dando los últimos detalles y la revisión final.' },
-  { key: 'listo', label: 'Listo para entrega', desc: 'Tu sofá está terminado. Coordinamos contigo la entrega.' },
+  { key: 'confirmado', label: 'Confirmado', titulo: 'Tu pedido está confirmado.', desc: 'Separamos tu cupo de fabricación. Ahora viene lo bueno.' },
+  { key: 'fabricacion', label: 'Fabricación', titulo: 'Tu sofá ya está en obra.', desc: 'Nuestros artesanos lo están haciendo a mano, tache por tache.' },
+  { key: 'terminando', label: 'Terminando', titulo: 'Últimos detalles.', desc: 'Revisamos cada costura y cada tache. Somos un poco obsesivos, sí.' },
+  { key: 'listo', label: 'Listo', titulo: '¡Está listo!', desc: 'Pasó nuestro control de calidad. Coordinamos contigo la entrega.' },
   // Opcional (envíos fuera de Bogotá): solo se muestra si Atención al cliente lo marca
-  { key: 'en_ruta', label: 'Despachado · en ruta', desc: 'Tu sofá ya fue despachado y va en camino. El envío a tu ciudad toma unos 5 a 6 días.' },
-  { key: 'entregado', label: 'Entregado', desc: '¡Disfrútalo!' },
+  { key: 'en_ruta', label: 'En camino', titulo: 'Va en camino.', desc: 'Tu sofá ya salió rumbo a tu ciudad. El envío toma unos 5 a 6 días.' },
+  { key: 'entregado', label: 'En tu sala', titulo: 'Bienvenido al club.', desc: 'Tu sofá ya está en casa. Disfrútalo (y no te sientas culpable por las siestas).' },
 ]
 
 function fechaLarga(iso) {
@@ -49,125 +49,120 @@ function Seguimiento() {
     setPedidos(data || [])
   }
 
+  const marca = (size, sub = true) => (
+    <div style={{ lineHeight: 1 }}>
+      <div style={{ fontWeight: 900, fontSize: size, letterSpacing: '-0.035em', color: CREMA }}>MR. CHESTER<span style={{ color: LIMA }}>.</span></div>
+      {sub && <div style={{ fontWeight: 700, fontSize: Math.max(8, size * 0.33), letterSpacing: '0.42em', color: CREMA, marginTop: size * 0.3 }}>THE SOFA COMPANY</div>}
+    </div>
+  )
+  const hayPedidos = pedidos && pedidos.length > 0
   return (
-    <div style={{ minHeight: '100vh', background: '#F6F3EE', color: NEGRO }}>
+    <div style={{ minHeight: '100vh', background: hayPedidos ? CREMA : VERDE, color: NEGRO, fontFamily: "'Schibsted Grotesk', system-ui, sans-serif" }}>
       <Head>
-        <title>Seguimiento de tu sofá · Mr. Chester</title>
+        <title>¿Cómo va mi sofá? · Mr. Chester</title>
         <meta name='description' content='Consulta en qué etapa va tu sofá Mr. Chester' />
+        <meta name='theme-color' content={VERDE} />
       </Head>
-      <header style={{ background: NEGRO, paddingTop: 'env(safe-area-inset-top, 0px)' }}>
-        <div className='max-w-xl mx-auto px-4 py-6 text-center'>
-          <img src='/logo-mrchester.png' alt='' style={{ width: 160, margin: '0 auto' }} />
-          <div style={{ color: ORO, fontFamily: 'Georgia, serif', fontWeight: 700, letterSpacing: 6, fontSize: 24, marginTop: 4 }}>MR. CHESTER</div>
-          <div style={{ color: ORO, fontSize: 11, letterSpacing: 4, marginTop: 2 }}>SOFÁS QUE HABLAN DE TI</div>
-        </div>
-        <div style={{ background: ORO }} className='text-center py-2'>
-          <span style={{ color: NEGRO, fontSize: 12, fontWeight: 700, letterSpacing: 3 }}>SEGUIMIENTO DE TU PEDIDO</span>
-        </div>
-      </header>
 
-      <main className='max-w-xl mx-auto p-4 pb-16'>
-        <form onSubmit={buscar} className='bg-white rounded-2xl p-5 shadow-sm space-y-3 mt-2'>
-          <label htmlFor='seg-ced' className='block font-semibold'>Escribe tu número de cédula</label>
-          <input id='seg-ced' inputMode='numeric' autoComplete='off' value={cedula} onChange={e => setCedula(e.target.value)}
-            placeholder='Ej: 1020304050' style={{ fontSize: 20, padding: 14, letterSpacing: 1 }} />
-          {error && <p className='text-red-700 bg-red-50 rounded-lg p-3 text-sm'>{error}</p>}
-          <button className='w-full rounded-xl py-3.5 text-lg font-bold' style={{ background: NEGRO, color: ORO }} disabled={cargando}>
-            {cargando ? 'Buscando…' : 'Ver mi pedido'}
-          </button>
-        </form>
+      {!hayPedidos ? (
+        <main className='max-w-md mx-auto px-6 flex flex-col' style={{ minHeight: '100vh', paddingTop: 'calc(env(safe-area-inset-top, 0px) + 48px)', paddingBottom: 32 }}>
+          {marca(26)}
+          <svg width='240' height='96' viewBox='0 0 300 120' aria-hidden='true' style={{ marginTop: 56 }}>
+            <g fill='none' stroke='#3C5A4F' strokeWidth='7' strokeLinejoin='round'><path d='M30 92 V48 a18 18 0 0 1 36 0 V66 H234 V48 a18 18 0 0 1 36 0 V92 Z' /><path d='M40 92 V108 M260 92 V108' /></g>
+          </svg>
+          <h1 style={{ margin: '24px 0 0', fontWeight: 900, fontSize: 44, lineHeight: 0.95, letterSpacing: '-0.035em', color: CREMA }}>¿Cómo va<br />mi sofá<span style={{ color: LIMA }}>?</span></h1>
+          <p style={{ margin: '14px 0 0', fontSize: 16, lineHeight: 1.45, color: CREMA, opacity: 0.85 }}>Escribe tu cédula y te mostramos todo. Sin llamar, sin esperar, sin WhatsApp.</p>
 
-        {pedidos && pedidos.length === 0 && (
-          <div className='mt-5 bg-white rounded-2xl p-5 text-center space-y-2'>
-            <p className='font-semibold'>No encontramos pedidos con esa cédula.</p>
-            <p className='text-sm text-gray-600'>Revisa el número. Si el pedido está a nombre de otra persona, usa su cédula. Para coordinar tu entrega, escríbenos al WhatsApp 323 245 2121.</p>
-          </div>
-        )}
-
-        {pedidos && pedidos.length > 0 && (
-          <div className='mt-5 space-y-5'>
-            <p className='text-lg'>Hola <b>{pedidos[0].nombre}</b>, así va tu pedido:</p>
-            {pedidos.map(p => <Pedido key={p.numero} p={p} />)}
-            <Pregunta cedula={cedula.replace(/\D/g, '')} pedidos={pedidos} />
-          </div>
-        )}
-
-        <p className='text-center text-xs text-gray-500 mt-8'>Centro de Experiencia: Cra 19A #85-69, Bogotá</p>
-      </main>
+          <form onSubmit={buscar} className='space-y-3' style={{ marginTop: 'auto', paddingTop: 32 }}>
+            <label htmlFor='seg-ced' className='sr-only'>Número de cédula</label>
+            <input id='seg-ced' inputMode='numeric' autoComplete='off' value={cedula} onChange={e => setCedula(e.target.value)}
+              placeholder='Número de cédula' style={{ fontSize: 18, padding: '16px 18px', borderRadius: 14, border: 'none' }} />
+            {error && <p className='rounded-xl p-3 text-sm' style={{ background: '#FDECEC', color: '#8A1C1C' }}>{error}</p>}
+            {pedidos && pedidos.length === 0 && (
+              <div className='rounded-xl p-4 text-sm' style={{ background: 'rgba(255,255,255,0.08)', color: CREMA }}>
+                <b>No encontramos pedidos con esa cédula.</b> Revisa el número. Si el pedido está a nombre de otra persona, usa su cédula. Para coordinar tu entrega, escríbenos al WhatsApp 323 245 2121.
+              </div>
+            )}
+            <button className='w-full py-4 text-lg font-black' style={{ background: LIMA, color: NEGRO, borderRadius: 999 }} disabled={cargando}>
+              {cargando ? 'Buscando…' : 'Ver mi sofá →'}
+            </button>
+            <p className='text-center' style={{ margin: '14px 0 0', fontWeight: 800, fontSize: 10, letterSpacing: '0.26em', color: CREMA, opacity: 0.7 }}>BRITISH BY DESIGN. REBEL BY NATURE.</p>
+          </form>
+        </main>
+      ) : (
+        <>
+          <header style={{ background: VERDE, paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+            <div className='max-w-xl mx-auto px-5 pt-5 pb-2 flex items-center justify-between'>
+              {marca(20, false)}
+              <button type='button' onClick={() => { setPedidos(null); setCedula('') }} style={{ color: CREMA, opacity: 0.8, fontSize: 13, fontWeight: 700 }}>Salir</button>
+            </div>
+          </header>
+          <main className='max-w-xl mx-auto pb-16'>
+            {pedidos.map(p => <Pedido key={p.numero} p={p} nombre={pedidos[0].nombre} />)}
+            <div className='px-5 mt-5'><Pregunta cedula={cedula.replace(/\D/g, '')} pedidos={pedidos} /></div>
+            <p className='text-center text-xs mt-8' style={{ color: SUAVE }}>Tienda 85: Cra 19A #85-69, Bogotá · @mrchestersofas</p>
+          </main>
+        </>
+      )}
     </div>
   )
 }
 Seguimiento.sinLayout = true
 export default Seguimiento
 
-function Pedido({ p }) {
+function Pedido({ p, nombre }) {
   const pasos = PASOS.filter(s => s.key !== 'en_ruta' || p.estado_cliente === 'en_ruta')
   const idx = Math.max(0, pasos.findIndex(s => s.key === p.estado_cliente))
   const actual = pasos[idx]
-  const pct = Math.round(idx / (pasos.length - 1) * 100)
   const entregado = p.estado_cliente === 'entregado'
+  const pct = entregado ? 100 : Math.round((idx + 0.5) / pasos.length * 100)
+  const primer = String(nombre || '').trim().split(/\s+/)[0]
   return (
-    <div className='bg-white rounded-2xl overflow-hidden shadow-sm'>
-      <div className='p-5 space-y-1' style={{ borderBottom: '1px solid #eee' }}>
-        <div className='text-xs font-bold tracking-widest' style={{ color: '#8C6A1F' }}>PEDIDO {p.numero}</div>
-        <div className='text-xl font-semibold'>{p.sofa}{p.cantidad > 1 ? ` × ${p.cantidad}` : ''}</div>
-        {p.tela && <div className='text-sm text-gray-600'>Tela: {p.tela}</div>}
+    <section>
+      <div style={{ background: VERDE }} className='px-5 pt-5 pb-7'>
+        <div style={{ fontWeight: 800, fontSize: 11, letterSpacing: '0.22em', color: LIMA }}>{primer ? `HOLA, ${primer.toUpperCase()} · ` : ''}PEDIDO {p.numero}</div>
+        <h1 style={{ margin: '10px 0 0', fontWeight: 900, fontSize: 36, lineHeight: 0.98, letterSpacing: '-0.035em', color: CREMA }}>{actual.titulo}</h1>
+        <p style={{ margin: '10px 0 0', fontSize: 15, lineHeight: 1.4, color: CREMA, opacity: 0.85 }}>{actual.desc}</p>
+        <div style={{ marginTop: 18, height: 8, borderRadius: 999, background: '#2E5045' }}><div style={{ width: pct + '%', height: 8, borderRadius: 999, background: LIMA }} /></div>
+        {!entregado && p.fecha_entrega && <p style={{ margin: '8px 0 0', fontSize: 12, fontWeight: 700, color: CREMA, opacity: 0.8 }}>Entrega estimada: {fechaLarga(p.fecha_entrega)}</p>}
       </div>
 
-      <div className='p-5 space-y-4'>
-        <div className='rounded-xl p-4' style={{ background: entregado ? '#F1F7F2' : '#FBF6E9' }}>
-          <div className='text-xs font-bold uppercase tracking-wide' style={{ color: entregado ? '#2F7A4C' : '#8C6A1F' }}>Estado actual</div>
-          <div className='text-lg font-semibold mt-0.5'>{actual.label}</div>
-          <div className='text-sm text-gray-600'>{actual.desc}</div>
-          <div className='h-2 rounded-full mt-3 overflow-hidden' style={{ background: '#e7e1d4' }}>
-            <div className='h-full rounded-full' style={{ width: pct + '%', background: entregado ? '#2F7A4C' : ORO }} />
-          </div>
-        </div>
-
-        {!entregado && p.fecha_entrega && (
-          <div className='flex items-center gap-3'>
-            <span className='text-2xl'>📅</span>
-            <div>
-              <div className='text-xs text-gray-500'>Fecha estimada de entrega</div>
-              <div className='font-semibold'>{fechaLarga(p.fecha_entrega)}</div>
-            </div>
-          </div>
-        )}
-
-        <ol className='space-y-0'>
+      <div className='px-5 space-y-4' style={{ marginTop: 18 }}>
+        <div className='bg-white rounded-2xl px-2 py-4 flex'>
           {pasos.map((s, i) => {
             const hecho = i < idx || entregado
             const esActual = i === idx && !entregado
             return (
-              <li key={s.key} className='flex gap-3'>
-                <div className='flex flex-col items-center'>
-                  <span className='w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold flex-none'
-                    style={{ background: hecho ? '#2F7A4C' : esActual ? ORO : '#e7e1d4', color: hecho || esActual ? '#fff' : '#999' }}>
-                    {hecho ? '✓' : ''}
-                  </span>
-                  {i < pasos.length - 1 && <span style={{ width: 2, flex: 1, minHeight: 14, background: hecho ? '#2F7A4C' : '#e7e1d4' }} />}
-                </div>
-                <div className={`pb-3 text-sm ${esActual ? 'font-semibold' : hecho ? 'text-gray-700' : 'text-gray-400'}`}>{s.label}</div>
-              </li>
+              <div key={s.key} className='flex-1 flex flex-col items-center gap-1.5'>
+                <span className='w-8 h-8 rounded-full flex items-center justify-center text-sm font-black'
+                  style={{ background: hecho ? VERDE : esActual ? LIMA : LINEA, color: hecho ? CREMA : NEGRO }}>{hecho ? '✓' : i + 1}</span>
+                <span className='text-center leading-tight' style={{ fontSize: 10, fontWeight: esActual ? 800 : 600, color: hecho || esActual ? NEGRO : SUAVE }}>{s.label}</span>
+              </div>
             )
           })}
-        </ol>
+        </div>
 
-        <div>
-          <h3 className='font-semibold mb-2'>Novedades</h3>
+        <div className='bg-white rounded-2xl p-4'>
+          <div style={{ fontWeight: 800, fontSize: 11, letterSpacing: '0.2em', color: VERDE }}>TU SOFÁ</div>
+          <div className='text-lg font-extrabold mt-1' style={{ letterSpacing: '-0.01em' }}>{p.sofa}{p.cantidad > 1 ? ` × ${p.cantidad}` : ''}</div>
+          {p.tela && <div className='text-sm' style={{ color: SUAVE }}>{p.tela}</div>}
+        </div>
+
+        <div className='bg-white rounded-2xl p-4'>
+          <div style={{ fontWeight: 900, fontSize: 17, letterSpacing: '-0.02em' }}>Novedades</div>
           {p.novedades && p.novedades.length > 0 ? (
-            <ul className='space-y-2'>
+            <ul className='space-y-2 mt-2'>
               {p.novedades.map((n, i) => (
-                <li key={i} className='rounded-xl p-3' style={{ background: n.origen === 'manual' ? '#FBF6E9' : '#F6F3EE' }}>
+                <li key={i} className='rounded-xl p-3' style={{ background: CREMA }}>
                   <div className='text-sm'>{n.texto}</div>
-                  <div className='text-xs text-gray-500 mt-0.5'>{fechaCorta(n.fecha)}</div>
+                  <div className='text-xs mt-0.5' style={{ color: SUAVE }}>{fechaCorta(n.fecha)}</div>
                 </li>
               ))}
             </ul>
-          ) : <p className='text-sm text-gray-500'>Sin novedades por ahora. Todo va según lo planeado.</p>}
+          ) : <p className='text-sm mt-1' style={{ color: SUAVE }}>Sin novedades por ahora. Todo va según lo planeado.</p>}
         </div>
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -192,26 +187,28 @@ function Pregunta({ cedula, pedidos }) {
     fetch('/api/solicitud-aviso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ radicado: data.radicado, cedula }) }).catch(() => {})
   }
   if (estado === 'ok') return (
-    <div className='bg-white rounded-2xl p-5 text-center space-y-2 shadow-sm'>
+    <div className='rounded-2xl p-5 text-center space-y-2' style={{ background: VERDE, color: CREMA }}>
       <div className='text-4xl'>✅</div>
-      <p className='text-lg font-semibold'>Recibimos tu pregunta</p>
+      <p style={{ fontWeight: 900, fontSize: 24, letterSpacing: '-0.02em' }}>Te leímos<span style={{ color: LIMA }}>.</span></p>
       <p>Tu número de radicado es <b>#{radicado}</b>.</p>
-      <p className='text-sm text-gray-600'>Te respondemos por correo en máximo 1 día hábil.</p>
+      <p className='text-sm' style={{ opacity: 0.85 }}>Te respondemos por correo en máximo 1 día hábil. Palabra de caballero.</p>
     </div>
   )
   if (!abierta) return (
-    <button type='button' onClick={() => setAbierta(true)} className='w-full rounded-2xl py-4 text-lg font-bold shadow-sm' style={{ background: ORO, color: NEGRO }}>
-      💬 Tengo una pregunta
+    <button type='button' onClick={() => setAbierta(true)} className='w-full rounded-2xl p-4 flex items-center gap-3 text-left' style={{ background: NEGRO }}>
+      <span className='w-11 h-11 rounded-full flex items-center justify-center text-xl flex-none' style={{ background: LIMA }}>💬</span>
+      <span className='flex-1'><span className='block font-black' style={{ color: CREMA, fontSize: 16 }}>Tengo una pregunta</span><span className='block text-xs' style={{ color: CREMA, opacity: 0.75 }}>Te respondemos por correo en máximo 1 día hábil.</span></span>
+      <span className='font-black text-lg' style={{ color: LIMA }}>→</span>
     </button>
   )
   return (
-    <form onSubmit={enviar} className='bg-white rounded-2xl p-5 shadow-sm space-y-3'>
-      <p className='text-lg font-semibold'>💬 ¿En qué te podemos ayudar?</p>
+    <form onSubmit={enviar} className='bg-white rounded-2xl p-5 space-y-3'>
+      <p style={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em' }}>¿En qué te ayudamos?</p>
       <p className='text-sm text-gray-600'>Te respondemos por correo en máximo 1 día hábil.</p>
       <div className='grid gap-2'>
         {TEMAS.map(([k, l]) => (
           <button key={k} type='button' onClick={() => setTema(k)} className='rounded-xl px-4 py-3 text-left font-medium'
-            style={{ border: `2px solid ${tema === k ? ORO : '#e7e1d4'}`, background: tema === k ? '#FBF6E9' : '#fff' }}>{l}</button>
+            style={{ border: `2px solid ${tema === k ? VERDE : LINEA}`, background: tema === k ? '#E6EEE9' : '#fff' }}>{l}</button>
         ))}
       </div>
       {pedidos.length > 1 && (
@@ -227,7 +224,7 @@ function Pregunta({ cedula, pedidos }) {
         <textarea id='pq-txt' rows={4} maxLength={2000} value={texto} onChange={e => setTexto(e.target.value)} placeholder='Escríbenos aquí…' style={{ fontSize: 16 }} />
       </div>
       {error && <p className='text-red-700 bg-red-50 rounded-lg p-3 text-sm'>{error}</p>}
-      <button className='w-full rounded-xl py-3.5 text-lg font-bold' style={{ background: NEGRO, color: ORO }} disabled={estado === 'enviando'}>
+      <button className='w-full py-3.5 text-lg font-black' style={{ background: VERDE, color: CREMA, borderRadius: 999 }} disabled={estado === 'enviando'}>
         {estado === 'enviando' ? 'Enviando…' : 'Enviar pregunta'}
       </button>
     </form>

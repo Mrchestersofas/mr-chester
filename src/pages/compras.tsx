@@ -597,7 +597,7 @@ function FacturaCompra({ x, recep, cerrar, listo }) {
         </div>
 
         {msg && <p className='text-sm text-red-700'>{msg}</p>}
-        <button className='w-full rounded-xl py-3 font-bold' style={{ background: '#1a1a1a', color: '#C9A84C' }} disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar factura'}</button>
+        <button className='w-full rounded-xl py-3 font-bold' style={{ background: '#1F3B32', color: '#F2EEE5' }} disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar factura'}</button>
       </div>
     </div>
   )
