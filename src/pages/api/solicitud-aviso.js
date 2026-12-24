@@ -26,7 +26,7 @@ export default async function handler(req, res) {
         `<div style="background:#f8f5ee;border-left:4px solid #C9A84C;border-radius:6px;padding:14px 18px;margin:0 0 20px;color:#444;font-size:14px;line-height:1.6;font-family:Arial,sans-serif;white-space:pre-line;">${esc(s.mensaje)}</div>` +
         parrafo('Te vamos a responder <strong>por correo en máximo 1 día hábil</strong>. Mientras tanto, puedes ver cómo va tu pedido en cualquier momento en <a href="' + URL_SEGUIMIENTO + '" style="color:#8C6A1F;">seguimiento.mrchester.com.co</a>.'),
     })
-    const r = await resend.emails.send({ from: FROM, to: [s.email], subject: `Recibimos tu solicitud #${s.radicado} — Mr. Chester`, html }).catch(e => ({ error: e }))
+    const r = await resend.emails.send({ from: FROM, reply_to: 'mrchestercolombia@gmail.com', to: [s.email], subject: `Recibimos tu solicitud #${s.radicado} — Mr. Chester`, html }).catch(e => ({ error: e }))
     if (!r?.error) enviados.push('cliente')
   }
   const aviso = `<p style="font-family:Arial,sans-serif;font-size:14px;">Nueva solicitud <b>#${esc(s.radicado)}</b> de <b>${esc(s.nombre)}</b>${s.pedido ? ` (pedido ${esc(s.pedido)})` : ''}<br>Tema: ${esc(tema)}</p><p style="font-family:Arial,sans-serif;font-size:14px;white-space:pre-line;">${esc(s.mensaje)}</p><p style="font-family:Arial,sans-serif;font-size:13px;color:#666;">Respóndela en el ERP: Atención al cliente → Solicitudes.</p>`

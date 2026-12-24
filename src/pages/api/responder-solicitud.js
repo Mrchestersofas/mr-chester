@@ -28,7 +28,7 @@ export default async function handler(req, res) {
         parrafo(`Si necesitas algo más, escríbenos desde <a href="${URL_SEGUIMIENTO}" style="color:#8C6A1F;">seguimiento.mrchester.com.co</a> con tu cédula. Para coordinar el día de tu entrega, nuestro WhatsApp es el <strong>${WHATSAPP}</strong>.`),
     })
     try {
-      const { error: e } = await resend.emails.send({ from: FROM, to: [email], subject: `Respuesta a tu solicitud #${s.radicado} — Mr. Chester`, html })
+      const { error: e } = await resend.emails.send({ from: FROM, reply_to: 'mrchestercolombia@gmail.com', to: [email], subject: `Respuesta a tu solicitud #${s.radicado} — Mr. Chester`, html })
       if (e) throw new Error(e.message || String(e))
     } catch (e) { return res.status(200).json({ ok: false, detalle: 'No se pudo enviar: ' + e.message }) }
   }

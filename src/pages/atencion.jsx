@@ -109,6 +109,7 @@ export default function Atencion() {
   const [lista, setLista] = useState(null)
   const [todos, setTodos] = useState([])
   const [tab, setTab] = useState('retrasados')
+  useEffect(() => { if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'solicitudes') setTab('solicitudes') }, [])
   const [buscar, setBuscar] = useState('')
   const [medios, setMedios] = useState('')
   const [usados, setUsados] = useState({})

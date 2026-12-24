@@ -47,7 +47,7 @@ export default async function handler(req, res) {
     if (yaSet.has(c.id)) { out.push({ id: c.id, ok: true, ya: true }); continue }
     if (!email) { out.push({ id: c.id, ok: false, detalle: 'Sin correo' }); continue }
     try {
-      const { error } = await resend.emails.send({ from: FROM, to: [email], subject: 'Una buena noticia: así te vamos a atender desde hoy — Mr. Chester', html: html(primerNombre(c.nombre), conDisculpa.has(c.id)) })
+      const { error } = await resend.emails.send({ from: FROM, reply_to: 'mrchestercolombia@gmail.com', to: [email], subject: 'Una buena noticia: así te vamos a atender desde hoy — Mr. Chester', html: html(primerNombre(c.nombre), conDisculpa.has(c.id)) })
       if (error) throw new Error(error.message || String(error))
       await supabase.from('comunicados_cliente').insert({ cliente_id: c.id, tipo: TIPO, email })
       out.push({ id: c.id, ok: true })
