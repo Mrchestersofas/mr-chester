@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { marcarEntregado } from '@/lib/entregar'
 import { enviarDisculpa, yaTieneDisculpa, resumenDisculpa, corregirFechaDisculpa } from '@/lib/disculpa'
+import AtencionSolicitudes from '@/components/AtencionSolicitudes'
 import { planificar, hoyColombia, sumarHabiles, diaAnteriorHabil, fechasDisponibles, cupoLibre, capacidad, primerDiaPlan } from '@/lib/planificador'
 
 /* Atención al cliente.
@@ -170,13 +171,13 @@ export default function Atencion() {
           </>
         )
       })() : (<>
-      <div className='flex gap-2 mb-4'>
-        {[['retrasados', `⏰ Retrasados (${lista.length})`], ['estado', '📍 Estado cliente'], ['confirmar', '✅ Confirmar'], ['resenas', '⭐ Reseñas']].map(([k, l]) => (
+      <div className='flex flex-wrap gap-2 mb-4'>
+        {[['retrasados', `⏰ Retrasados (${lista.length})`], ['solicitudes', '📨 Solicitudes'], ['estado', '📍 Estado cliente'], ['confirmar', '✅ Confirmar'], ['resenas', '⭐ Reseñas']].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg ${tab === k ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>{l}</button>
         ))}
       </div>
 
-      {tab === 'resenas' ? <Resenas /> : tab === 'estado' ? <EstadosCliente todos={todos} recargar={cargar} /> : tab === 'confirmar' ? (() => {
+      {tab === 'solicitudes' ? <AtencionSolicitudes todos={todos} /> : tab === 'resenas' ? <Resenas /> : tab === 'estado' ? <EstadosCliente todos={todos} recargar={cargar} /> : tab === 'confirmar' ? (() => {
         const vis = todos
         return (
           <>

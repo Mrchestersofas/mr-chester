@@ -3,6 +3,8 @@
 // El correo sale primero; solo si sale bien se aplica el beneficio en el pedido.
 import { supabase } from '@/lib/supabase'
 
+async function tokenERP() { const { data } = await supabase.auth.getSession(); return data?.session?.access_token || '' }
+
 export const MARCA_DISC = '[Disculpa dic 2026]'
 
 const saldoDe = p => Math.max(0, Number(p.precio_venta || 0) - Number(p.abono || 0))
@@ -30,7 +32,7 @@ export async function enviarDisculpa({ items, cliente, numero, fecha }) {
 
   let j = {}
   try {
-    const r = await fetch('/api/enviar-disculpa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cliente, numero, saldo, descuento, nuevoSaldo, fecha: fecha || '' }) })
+    const r = await fetch('/api/enviar-disculpa', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await tokenERP() }, body: JSON.stringify({ cliente, numero, saldo, descuento, nuevoSaldo, fecha: fecha || '' }) })
     j = await r.json().catch(() => ({}))
   } catch (e) { j = { error: e.message } }
 
@@ -65,7 +67,7 @@ export async function corregirFechaDisculpa({ items, cliente, numero, fecha }) {
   const saldo = transporte ? 0 : nuevoSaldo + descuento
   let j = {}
   try {
-    const r = await fetch('/api/enviar-disculpa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cliente, numero, saldo, descuento, nuevoSaldo, fecha, correccion: true }) })
+    const r = await fetch('/api/enviar-disculpa', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await tokenERP() }, body: JSON.stringify({ cliente, numero, saldo, descuento, nuevoSaldo, fecha, correccion: true }) })
     j = await r.json().catch(() => ({}))
   } catch (e) { j = { error: e.message } }
   if (!j.cliente_ok) return { ok: false, error: j.error || 'No se pudo enviar el correo.' }

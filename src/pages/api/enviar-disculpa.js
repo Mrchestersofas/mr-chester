@@ -2,6 +2,8 @@
 // Correo de disculpa a clientes con pedidos atrasados (dic 2026).
 // Con saldo: 10% de descuento sobre el saldo. Sin saldo: transporte gratis.
 import { Resend } from 'resend'
+import { createClient } from '@supabase/supabase-js'
+import { sesionERP } from '@/lib/correo-base'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -12,6 +14,7 @@ const fLarga = iso => { if (!iso) return ''; const [y, m, d] = String(iso).slice
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end()
+  if (!(await sesionERP(req, createClient))) return res.status(401).json({ ok: false, cliente_ok: false, error: 'Sesión no válida' })
   const { cliente, numero, saldo, descuento, nuevoSaldo, fecha, correccion } = req.body || {}
   if (!cliente?.email) return res.status(200).json({ ok: false, cliente_ok: false, error: 'El cliente no tiene correo.' })
 

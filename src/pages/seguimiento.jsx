@@ -80,7 +80,7 @@ function Seguimiento() {
         {pedidos && pedidos.length === 0 && (
           <div className='mt-5 bg-white rounded-2xl p-5 text-center space-y-2'>
             <p className='font-semibold'>No encontramos pedidos con esa cédula.</p>
-            <p className='text-sm text-gray-600'>Revisa el número. Si el pedido está a nombre de otra persona, usa su cédula. ¿Dudas? Escríbenos por WhatsApp.</p>
+            <p className='text-sm text-gray-600'>Revisa el número. Si el pedido está a nombre de otra persona, usa su cédula. Para coordinar tu entrega, escríbenos al WhatsApp 323 245 2121.</p>
           </div>
         )}
 
@@ -88,6 +88,7 @@ function Seguimiento() {
           <div className='mt-5 space-y-5'>
             <p className='text-lg'>Hola <b>{pedidos[0].nombre}</b>, así va tu pedido:</p>
             {pedidos.map(p => <Pedido key={p.numero} p={p} />)}
+            <Pregunta cedula={cedula.replace(/\D/g, '')} pedidos={pedidos} />
           </div>
         )}
 
@@ -167,5 +168,68 @@ function Pedido({ p }) {
         </div>
       </div>
     </div>
+  )
+}
+
+const TEMAS = [['entrega', '📅 Fecha o día de entrega'], ['pagos', '💵 Pagos y saldo'], ['direccion', '🏠 Cambio de dirección o datos'], ['garantia', '🛠️ Garantía o arreglo'], ['otro', '💬 Otro tema']]
+
+function Pregunta({ cedula, pedidos }) {
+  const [abierta, setAbierta] = useState(false)
+  const [tema, setTema] = useState('')
+  const [pedido, setPedido] = useState(pedidos[0]?.numero || '')
+  const [texto, setTexto] = useState('')
+  const [estado, setEstado] = useState('')
+  const [radicado, setRadicado] = useState(null)
+  const [error, setError] = useState(null)
+  async function enviar(e) {
+    e.preventDefault()
+    if (!tema) { setError('Escoge el tema de tu pregunta.'); return }
+    if (texto.trim().length < 3) { setError('Escribe tu pregunta.'); return }
+    setEstado('enviando'); setError(null)
+    const { data, error: err } = await supabase.rpc('crear_solicitud', { p_cedula: cedula, p_pedido: pedido || null, p_tema: tema, p_mensaje: texto })
+    if (err || !data?.ok) { setEstado(''); setError(data?.error || 'No pudimos enviar tu pregunta. Intenta de nuevo en unos minutos.'); return }
+    setRadicado(data.radicado); setEstado('ok')
+    fetch('/api/solicitud-aviso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ radicado: data.radicado, cedula }) }).catch(() => {})
+  }
+  if (estado === 'ok') return (
+    <div className='bg-white rounded-2xl p-5 text-center space-y-2 shadow-sm'>
+      <div className='text-4xl'>✅</div>
+      <p className='text-lg font-semibold'>Recibimos tu pregunta</p>
+      <p>Tu número de radicado es <b>#{radicado}</b>.</p>
+      <p className='text-sm text-gray-600'>Te respondemos por correo en máximo 1 día hábil.</p>
+    </div>
+  )
+  if (!abierta) return (
+    <button type='button' onClick={() => setAbierta(true)} className='w-full rounded-2xl py-4 text-lg font-bold shadow-sm' style={{ background: ORO, color: NEGRO }}>
+      💬 Tengo una pregunta
+    </button>
+  )
+  return (
+    <form onSubmit={enviar} className='bg-white rounded-2xl p-5 shadow-sm space-y-3'>
+      <p className='text-lg font-semibold'>💬 ¿En qué te podemos ayudar?</p>
+      <p className='text-sm text-gray-600'>Te respondemos por correo en máximo 1 día hábil.</p>
+      <div className='grid gap-2'>
+        {TEMAS.map(([k, l]) => (
+          <button key={k} type='button' onClick={() => setTema(k)} className='rounded-xl px-4 py-3 text-left font-medium'
+            style={{ border: `2px solid ${tema === k ? ORO : '#e7e1d4'}`, background: tema === k ? '#FBF6E9' : '#fff' }}>{l}</button>
+        ))}
+      </div>
+      {pedidos.length > 1 && (
+        <div>
+          <label htmlFor='pq-ped' className='block text-sm font-semibold mb-1'>¿Sobre cuál pedido?</label>
+          <select id='pq-ped' value={pedido} onChange={e => setPedido(e.target.value)}>
+            {pedidos.map(p => <option key={p.numero} value={p.numero}>{p.numero} · {p.sofa}</option>)}
+          </select>
+        </div>
+      )}
+      <div>
+        <label htmlFor='pq-txt' className='block text-sm font-semibold mb-1'>Tu pregunta</label>
+        <textarea id='pq-txt' rows={4} maxLength={2000} value={texto} onChange={e => setTexto(e.target.value)} placeholder='Escríbenos aquí…' style={{ fontSize: 16 }} />
+      </div>
+      {error && <p className='text-red-700 bg-red-50 rounded-lg p-3 text-sm'>{error}</p>}
+      <button className='w-full rounded-xl py-3.5 text-lg font-bold' style={{ background: NEGRO, color: ORO }} disabled={estado === 'enviando'}>
+        {estado === 'enviando' ? 'Enviando…' : 'Enviar pregunta'}
+      </button>
+    </form>
   )
 }

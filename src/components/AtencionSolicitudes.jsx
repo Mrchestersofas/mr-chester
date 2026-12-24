@@ -1,0 +1,151 @@
+// Solicitudes que los clientes escriben desde el seguimiento público, y el comunicado de la nueva atención.
+import { useEffect, useState } from 'react'
+import { supabase } from '@/lib/supabase'
+
+const TEMAS = { entrega: '📅 Entrega', pagos: '💵 Pagos', direccion: '🏠 Dirección o datos', garantia: '🛠️ Garantía', otro: '💬 Otro' }
+const TIPO_COMUNICADO = 'nueva_atencion_2026'
+
+async function token() { const { data } = await supabase.auth.getSession(); return data?.session?.access_token || '' }
+function haceCuanto(iso) {
+  const h = (Date.now() - new Date(iso).getTime()) / 36e5
+  if (h < 1) return 'hace un momento'
+  if (h < 24) return `hace ${Math.floor(h)} h`
+  return `hace ${Math.floor(h / 24)} d`
+}
+
+export default function AtencionSolicitudes({ todos }) {
+  const [lista, setLista] = useState(null)
+  const [ver, setVer] = useState('nueva')
+  const [error, setError] = useState(null)
+  async function cargar() {
+    const { data, error: e } = await supabase.from('solicitudes_cliente').select('*, cliente:clientes(nombre, telefono, email)').order('created_at', { ascending: false }).limit(200)
+    if (e) { setError(e.message); return }
+    setLista(data || [])
+  }
+  useEffect(() => { cargar() }, [])
+
+  const vis = (lista || []).filter(s => ver === 'todas' || s.estado === ver)
+  const nuevas = (lista || []).filter(s => s.estado === 'nueva').length
+  return (
+    <div className='space-y-4'>
+      <Comunicado todos={todos} />
+      <div className='card space-y-3'>
+        <div className='flex items-center justify-between gap-2'>
+          <h2 className='font-semibold'>📨 Solicitudes de clientes</h2>
+          <span className={`text-sm font-bold ${nuevas ? 'text-red-600' : 'text-green-700'}`}>{nuevas} sin responder</span>
+        </div>
+        <p className='text-xs text-gray-500'>Llegan desde seguimiento.mrchester.com.co. Promesa: respuesta por correo en máximo 1 día hábil.</p>
+        <div className='flex gap-2'>
+          {[['nueva', 'Sin responder'], ['respondida', 'Respondidas'], ['todas', 'Todas']].map(([k, l]) => (
+            <button key={k} type='button' onClick={() => setVer(k)} className={`flex-1 rounded-lg px-2 py-1.5 text-sm font-medium ${ver === k ? 'bg-gray-900 text-white' : 'border border-gray-200 bg-white text-gray-600'}`}>{l}</button>
+          ))}
+        </div>
+        {error && <p className='text-sm text-red-600'>No se pudo cargar: {error}</p>}
+        {!lista && !error && <p className='text-sm text-gray-500'>Cargando…</p>}
+        {lista && !vis.length && <p className='text-center text-sm text-gray-500 py-4'>✅ No hay solicitudes aquí.</p>}
+        <div className='space-y-3'>{vis.map(s => <Solicitud key={s.id} s={s} recargar={cargar} />)}</div>
+      </div>
+    </div>
+  )
+}
+
+function Solicitud({ s, recargar }) {
+  const [texto, setTexto] = useState('')
+  const [estado, setEstado] = useState('')
+  const [msg, setMsg] = useState('')
+  const vencida = s.estado === 'nueva' && (Date.now() - new Date(s.created_at).getTime()) > 24 * 36e5
+  async function responder() {
+    setEstado('enviando'); setMsg('')
+    const r = await fetch('/api/responder-solicitud', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await token() }, body: JSON.stringify({ id: s.id, respuesta: texto }) }).then(r => r.json()).catch(e => ({ ok: false, detalle: e.message }))
+    setEstado(r.ok ? 'ok' : 'error'); setMsg(r.detalle || '')
+    if (r.ok) setTimeout(recargar, 1200)
+  }
+  return (
+    <div className={`rounded-xl border p-3 space-y-2 ${vencida ? 'border-red-300 bg-red-50' : 'border-gray-200 bg-white'}`}>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <p className='text-sm font-semibold'>#{s.radicado} · {s.ejemplo ? 'Cliente de ejemplo' : (s.cliente?.nombre || 'Cliente')}{s.pedido_numero ? ` · ${s.pedido_numero}` : ''}</p>
+        <span className='text-xs text-gray-500'>{TEMAS[s.tema] || s.tema} · {haceCuanto(s.created_at)}{vencida ? ' · ⚠️ más de 1 día' : ''}</span>
+      </div>
+      {s.ejemplo && <span className='inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800'>EJEMPLO · se puede borrar</span>}
+      <p className='whitespace-pre-line rounded-lg bg-gray-50 p-2 text-sm'>{s.mensaje}</p>
+      {s.estado !== 'nueva' ? (
+        <div className='rounded-lg bg-green-50 p-2 text-sm'><span className='text-xs font-semibold text-green-700'>✓ Respondida {s.respondida_at ? haceCuanto(s.respondida_at) : ''}</span><p className='whitespace-pre-line'>{s.respuesta}</p></div>
+      ) : (
+        <>
+          <label htmlFor={'r-' + s.id} className='text-xs text-gray-500'>Respuesta (le llega al cliente por correo, firmada por El equipo de Mr. Chester)</label>
+          <textarea id={'r-' + s.id} rows={4} className='w-full' value={texto} onChange={e => setTexto(e.target.value)} placeholder='Hola, claro que sí…' />
+          <button type='button' className='btn w-full justify-center' disabled={estado === 'enviando' || estado === 'ok' || texto.trim().length < 2} onClick={responder}>
+            {estado === 'enviando' ? 'Enviando…' : estado === 'ok' ? '✓ Respondida' : '📧 Responder por correo'}
+          </button>
+          {msg && <p className={`text-xs ${estado === 'error' ? 'text-red-600' : 'text-gray-500'}`}>{msg}</p>}
+        </>
+      )}
+      {s.ejemplo && <BorrarEjemplo id={s.id} recargar={recargar} />}
+    </div>
+  )
+}
+
+function BorrarEjemplo({ id, recargar }) {
+  return <button type='button' className='text-xs text-gray-500 underline' onClick={async () => { await supabase.from('solicitudes_cliente').delete().eq('id', id).eq('ejemplo', true); recargar() }}>Borrar este ejemplo</button>
+}
+
+// Comunicado: la nueva forma de atención al cliente
+function Comunicado({ todos }) {
+  const [datos, setDatos] = useState(null)
+  const [estado, setEstado] = useState('')
+  const [avance, setAvance] = useState({ hechos: 0, total: 0, errores: [] })
+
+  async function cargar() {
+    const [{ data: ya }, { data: hist }] = await Promise.all([
+      supabase.from('comunicados_cliente').select('cliente_id').eq('tipo', TIPO_COMUNICADO),
+      supabase.from('historial_estados').select('pedido_id, nota').like('nota', 'Disculpa enviada por correo%'),
+    ])
+    const yaSet = new Set((ya || []).map(x => x.cliente_id))
+    // Pedidos con disculpa → clientes
+    const pedidosDisc = new Set((hist || []).map(h => h.pedido_id))
+    const ids = [...pedidosDisc]
+    let disc = []
+    if (ids.length) { const { data } = await supabase.from('pedidos').select('cliente_id').in('id', ids); disc = [...new Set((data || []).map(p => p.cliente_id).filter(Boolean))] }
+    const { data: activos } = await supabase.from('pedidos').select('cliente_id, cliente:clientes(email)').not('estado', 'in', '(entregado,cancelado)')
+    const conCorreo = [...new Set((activos || []).filter(p => String(p.cliente?.email || '').trim()).map(p => p.cliente_id))]
+    setDatos({ yaSet, disc, activos: conCorreo })
+  }
+  useEffect(() => { cargar() }, [])
+
+  async function enviar(ids) {
+    const pendientes = ids.filter(id => !datos.yaSet.has(id))
+    if (!pendientes.length) return
+    setEstado('enviando'); setAvance({ hechos: 0, total: pendientes.length, errores: [] })
+    const errores = []
+    for (let i = 0; i < pendientes.length; i += 10) {
+      const lote = pendientes.slice(i, i + 10)
+      const r = await fetch('/api/comunicado-atencion', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await token() }, body: JSON.stringify({ cliente_ids: lote, disculpa_ids: datos.disc }) }).then(r => r.json()).catch(e => ({ ok: false, detalle: e.message }))
+      if (!r.ok) errores.push(r.detalle || 'Error'); else (r.resultados || []).filter(x => !x.ok).forEach(x => errores.push(x.detalle))
+      setAvance({ hechos: Math.min(i + lote.length, pendientes.length), total: pendientes.length, errores: [...errores] })
+    }
+    setEstado(errores.length ? 'con_errores' : 'ok')
+    cargar()
+  }
+
+  if (!datos) return <div className='card text-sm text-gray-500'>Cargando comunicado…</div>
+  const faltanDisc = datos.disc.filter(id => !datos.yaSet.has(id)).length
+  const faltanTodos = [...new Set([...datos.disc, ...datos.activos])].filter(id => !datos.yaSet.has(id)).length
+  return (
+    <div className='rounded-xl border p-3 space-y-2' style={{ borderColor: '#C9A84C', background: '#FBF7EC' }}>
+      <p className='font-semibold'>📢 Comunicado: nuestra nueva atención al cliente</p>
+      <p className='text-xs text-gray-600'>Reconoce que la comunicación ha fallado y presenta los 4 canales: seguimiento en línea, avisos por correo, preguntas con radicado (respuesta en 1 día hábil) y WhatsApp 323 245 2121 solo para coordinar entregas. A quien recibió la disculpa, le corrige el número de WhatsApp. Nunca se le envía dos veces al mismo cliente.</p>
+      <div className='grid gap-2 sm:grid-cols-2'>
+        <button type='button' className='btn justify-center' disabled={estado === 'enviando' || !faltanDisc} onClick={() => enviar(datos.disc)}>
+          1️⃣ Los de la disculpa ({faltanDisc} pendientes)
+        </button>
+        <button type='button' className='btn justify-center' disabled={estado === 'enviando' || !faltanTodos} onClick={() => enviar([...new Set([...datos.disc, ...datos.activos])])}>
+          2️⃣ Todos los activos ({faltanTodos} pendientes)
+        </button>
+      </div>
+      {estado === 'enviando' && <p className='text-sm'>Enviando… {avance.hechos} de {avance.total}</p>}
+      {estado === 'ok' && <p className='text-sm text-green-700'>✓ Enviados {avance.total} correos.</p>}
+      {estado === 'con_errores' && <p className='text-sm text-red-600'>Se enviaron con {avance.errores.length} errores: {avance.errores.slice(0, 3).join(' · ')}</p>}
+      <p className='text-xs text-gray-500'>Ya lo recibieron: {datos.yaSet.size} clientes.</p>
+    </div>
+  )
+}
