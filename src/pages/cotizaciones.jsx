@@ -724,7 +724,7 @@ async function dibujarCotizacion(cot, cliente) {
   g.fillStyle = ORO; g.font = `bold 26px ${sans}`; g.fillText('MR. CHESTER EXPORT S.A.S.', W / 2, H - 125)
   g.fillStyle = '#bdbdbd'; g.font = `24px ${sans}`
   g.fillText('Centro de Experiencia: Cra 19A #85-69, Bogotá', W / 2, H - 82)
-  g.fillText('WhatsApp Pedidos: 320 277 4320', W / 2, H - 46)
+  g.fillText('WhatsApp Pedidos: 323 245 2121', W / 2, H - 46)
 
   return new Promise((ok, mal) => c.toBlob(b => (b ? ok(b) : mal(new Error('no se generó la imagen'))), 'image/png'))
 }

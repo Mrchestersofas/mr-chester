@@ -97,8 +97,8 @@ function html(c, cliente) {
     <table width="100%" cellpadding="0" cellspacing="0" style="background:#1a1a1a;border-radius:8px;">
       <tr><td style="padding:26px 24px;text-align:center;">
         <p style="margin:0 0 14px;color:#ffffff;font-size:15px;font-family:Arial,sans-serif;line-height:1.6;">¿Quieres confirmarla o ajustar algo?</p>
-        <a href="https://wa.me/573202774320?text=${encodeURIComponent(`Hola, quiero confirmar la cotización ${c.numero}`)}" style="display:inline-block;background:#C9A84C;color:#1a1a1a;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:1px;padding:14px 28px;border-radius:6px;">ESCRÍBENOS POR WHATSAPP</a>
-        <p style="margin:12px 0 0;color:#aaa;font-size:12px;font-family:Arial,sans-serif;">WhatsApp Pedidos: 320 277 4320</p>
+        <a href="https://wa.me/573232452121?text=${encodeURIComponent(`Hola, quiero confirmar la cotización ${c.numero}`)}" style="display:inline-block;background:#C9A84C;color:#1a1a1a;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:1px;padding:14px 28px;border-radius:6px;">ESCRÍBENOS POR WHATSAPP</a>
+        <p style="margin:12px 0 0;color:#aaa;font-size:12px;font-family:Arial,sans-serif;">WhatsApp Pedidos: 323 245 2121</p>
       </td></tr>
     </table>
   </td></tr>
@@ -137,11 +137,11 @@ function htmlSeguimiento(c, mensaje) {
       </td></tr>
     </table>
     <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="text-align:center;">
-      <a href="https://wa.me/573202774320?text=${encodeURIComponent(`Hola, sobre la cotización ${c.numero}`)}" style="display:inline-block;background:#C9A84C;color:#1a1a1a;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:1px;padding:14px 28px;border-radius:6px;">RESPONDER POR WHATSAPP</a>
+      <a href="https://wa.me/573232452121?text=${encodeURIComponent(`Hola, sobre la cotización ${c.numero}`)}" style="display:inline-block;background:#C9A84C;color:#1a1a1a;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:1px;padding:14px 28px;border-radius:6px;">RESPONDER POR WHATSAPP</a>
     </td></tr></table>
   </td></tr>
   <tr><td style="background-color:#111;padding:20px 40px;text-align:center;border-radius:0 0 8px 8px;">
-    <p style="margin:0;color:#888;font-size:11px;font-family:Arial,sans-serif;">Centro de Experiencia: Cra 19A #85-69, Bogotá · WhatsApp 320 277 4320</p>
+    <p style="margin:0;color:#888;font-size:11px;font-family:Arial,sans-serif;">Centro de Experiencia: Cra 19A #85-69, Bogotá · WhatsApp 323 245 2121</p>
   </td></tr>
 </table>
 </td></tr>

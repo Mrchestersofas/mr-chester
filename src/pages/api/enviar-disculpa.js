@@ -47,7 +47,7 @@ export default async function handler(req, res) {
     ${fecha ? p(`Tu nueva fecha de entrega es el <strong>${fLarga(fecha)}</strong>.`) : ''}
     ${p('Lo que te ofrecimos sigue en pie:')}
     ${beneficio}
-    ${p('Te pedimos disculpas por la confusión. Si tienes cualquier duda, escríbenos a nuestro WhatsApp <strong>320 277 4320</strong>.')}
+    ${p('Te pedimos disculpas por la confusión. Si tienes cualquier duda, escríbenos a nuestro WhatsApp <strong>323 245 2121</strong>.')}
     ` : `
     ${p('Te escribimos de Mr. Chester, y queremos empezar por lo más importante: <strong>pedirte disculpas de corazón.</strong>')}
     ${p('Sabemos que este año no estuvimos a la altura. Hubo demoras, respuestas que no llegaron a tiempo y momentos en los que no te sentiste atendido como merecías. Lamentamos mucho la frustración y las molestias que esto te pudo causar. Confiaste en nosotros, y eso para nosotros vale muchísimo.')}
@@ -60,14 +60,14 @@ export default async function handler(req, res) {
     ${p(conSaldo ? 'Como muestra de agradecimiento por tu paciencia, te damos un <strong>10% de descuento sobre el saldo pendiente</strong> de tu pedido' + (numero ? ' <strong>' + esc(numero) + '</strong>' : '') + ':' : 'Como tu pedido ya está pago, queremos agradecerte la paciencia de otra forma:')}
     ${beneficio}
     ${fecha ? p(`Tu nueva fecha de entrega es el <strong>${fLarga(fecha)}</strong>. Te vamos a ir contando cómo avanza.`) : ''}
-    ${p('Si tienes cualquier duda, escríbenos a nuestro WhatsApp <strong>320 277 4320</strong>: te vamos a responder.')}
+    ${p('Si tienes cualquier duda, escríbenos a nuestro WhatsApp <strong>323 245 2121</strong>: te vamos a responder.')}
     ${p('Gracias por tu paciencia y por seguir creyendo en nosotros. Te prometemos que la espera va a valer la pena.')}
     `}
     <p style="margin:26px 0 0;color:#1a1a1a;font-size:16px;font-family:Georgia,serif;">Con cariño,<br><strong>El equipo de Mr. Chester</strong></p>
   </td></tr>
   <tr><td style="background-color:#111;padding:20px 40px;text-align:center;border-radius:0 0 8px 8px;">
     <p style="margin:0 0 4px;color:#C9A84C;font-size:11px;letter-spacing:2px;font-family:Arial,sans-serif;">MR. CHESTER · CENTRO DE EXPERIENCIA: CRA 19A #85-69, BOGOTÁ</p>
-    <p style="margin:6px 0 0;color:#666;font-size:11px;font-family:Arial,sans-serif;">WhatsApp 320 277 4320 · @mrchestersofas</p>
+    <p style="margin:6px 0 0;color:#666;font-size:11px;font-family:Arial,sans-serif;">WhatsApp 323 245 2121 · @mrchestersofas</p>
   </td></tr>
 </table></td></tr></table></body></html>`
 

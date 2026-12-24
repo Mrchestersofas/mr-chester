@@ -182,7 +182,7 @@ export default async function handler(req, res) {
           <td style="text-align:center;padding:0 10px;">
             <p style="margin:0 0 4px;color:#C9A84C;font-size:18px;">📱</p>
             <p style="margin:0 0 4px;color:#ffffff;font-size:12px;font-family:Arial,sans-serif;font-weight:600;">WhatsApp Pedidos</p>
-            <p style="margin:0;color:#aaa;font-size:12px;font-family:Arial,sans-serif;">320 277 4320</p>
+            <p style="margin:0;color:#aaa;font-size:12px;font-family:Arial,sans-serif;">323 245 2121</p>
           </td>
           <td style="text-align:center;padding:0 10px;border-left:1px solid #333;border-right:1px solid #333;">
             <p style="margin:0 0 4px;color:#C9A84C;font-size:18px;">📍</p>

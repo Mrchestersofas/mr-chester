@@ -51,7 +51,7 @@ function html(r, c) {
     </tr></table>
     <table width="100%" cellpadding="0" cellspacing="0" style="background:#f9f6f0;border-left:3px solid #C9A84C;"><tr><td style="padding:16px 20px;font-family:Arial,sans-serif;">
       <p style="margin:0 0 8px;color:#1a1a1a;font-size:11px;letter-spacing:2px;font-weight:700;">GARANTÍA</p>
-      <p style="margin:0;color:#555;font-size:13px;line-height:1.7;">Tu sofá tiene <strong>5 años de garantía</strong> sobre estructura y defectos de fabricación. Si necesitas algo, escríbenos al WhatsApp 320 277 4320 con el número de esta remisión.</p>
+      <p style="margin:0;color:#555;font-size:13px;line-height:1.7;">Tu sofá tiene <strong>5 años de garantía</strong> sobre estructura y defectos de fabricación. Si necesitas algo, escríbenos al WhatsApp 323 245 2121 con el número de esta remisión.</p>
     </td></tr></table>
   </td></tr>
   <tr><td style="background:#111;padding:20px 40px;text-align:center;border-radius:0 0 8px 8px;">

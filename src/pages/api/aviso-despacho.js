@@ -70,7 +70,7 @@ function correo(p) {
     <table width="100%" cellpadding="0" cellspacing="0" style="background:#1a1a1a;border-radius:8px;">
       <tr><td style="padding:26px 24px;text-align:center;">
         <a href="https://seguimiento.mrchester.com.co" style="display:inline-block;background:#C9A84C;color:#1a1a1a;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:1px;padding:14px 28px;border-radius:6px;">VER EL ESTADO DE MI SOFÁ</a>
-        <p style="margin:12px 0 0;color:#aaa;font-size:12px;font-family:Arial,sans-serif;">¿Preguntas? WhatsApp Pedidos: 320 277 4320</p>
+        <p style="margin:12px 0 0;color:#aaa;font-size:12px;font-family:Arial,sans-serif;">¿Preguntas? WhatsApp Pedidos: 323 245 2121</p>
       </td></tr>
     </table>
   </td></tr>
