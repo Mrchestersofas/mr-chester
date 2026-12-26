@@ -10,9 +10,11 @@ const TIPO_COMUNICADO = 'nueva_atencion_2026'
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 function fechaLarga(iso) { const [y, m, d] = iso.split('-').map(Number); const f = new Date(y, m - 1, d); return `${DIAS[f.getDay()]} ${d} de ${MESES[m - 1]} de ${y}` }
+// Buenos días / buenas tardes / buenas noches según la hora de Bogotá
+function saludo() { const h = new Date(Date.now() - 5 * 36e5).getUTCHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches' }
 const RAPIDAS = [
-  { k: 'entrega', t: '📅 Fecha de entrega', fecha: true,
-    texto: (num, f) => `Te confirmamos que tu pedido${num ? ' ' + num : ''} tiene fecha de entrega el ${fechaLarga(f)}.\n\nAntes de la entrega te escribimos por WhatsApp para coordinar la hora. Puedes seguir el estado de tu pedido en cualquier momento en seguimiento.mrchester.com.co.` },
+  { k: 'entrega', t: '📅 Fecha de despacho', fecha: true,
+    texto: (num, f) => `¡${saludo()}!\n\nTenemos buenas noticias: tu pedido${num ? ' ' + num : ''} ya tiene fecha de despacho. Saldrá de nuestra fábrica el ${fechaLarga(f)}.\n\nAntes del despacho te escribiremos para coordinar todos los detalles. Mientras tanto, puedes ver cómo va tu pedido en cualquier momento en seguimiento.mrchester.com.co.\n\n¡Muchas gracias por confiar en nosotros y que tengas un feliz día!` },
 ]
 
 async function token() { const { data } = await supabase.auth.getSession(); return data?.session?.access_token || '' }
@@ -109,8 +111,8 @@ function Solicitud({ s, recargar }) {
             <div className='rounded-lg border border-amber-300 bg-amber-50 p-2 space-y-2'>
               {rapida.fecha && (
                 <label className='flex flex-wrap items-center gap-2 text-sm'>
-                  <span className='font-medium'>Fecha de entrega:</span>
-                  <input type='date' value={fecha} onChange={e => setFecha(e.target.value)} className='w-auto' aria-label='Fecha de entrega' />
+                  <span className='font-medium'>Fecha de despacho:</span>
+                  <input type='date' value={fecha} onChange={e => setFecha(e.target.value)} className='w-auto' aria-label='Fecha de despacho' />
                   {fecha && <span className='text-xs text-gray-600'>{fechaLarga(fecha)}</span>}
                 </label>
               )}
