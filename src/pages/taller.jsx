@@ -6,6 +6,7 @@ import MiTrabajo from '@/components/MiTrabajo'
 import Recibir from '@/components/Recibir'
 import Inventario from '@/components/Inventario'
 import Manual from '@/components/Manual'
+import { MarcarHoy, MisPuntos, OrdenPuestos, marcar, tokenDeQR } from '@/components/Puntos'
 import { SECCIONES, normalizar, etiqueta, notaTaller } from '@/lib/etapas'
 
 /* Taller: página para los encargados de sección y el jefe de producción.
@@ -20,6 +21,8 @@ function Taller() {
   const [error, setError] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [vista, setVista] = useState('mio')
+  const [resultado, setResultado] = useState(null)
+  const [pendiente, setPendiente] = useState('')
 
   async function cargar(c = cred) {
     if (!c) return
@@ -29,6 +32,16 @@ function Taller() {
     setDatos(data); setError(null); setCargando(false)
   }
 
+  // Si abrieron el enlace del código QR del puesto (…/taller?marcar=…), se marca apenas haya sesión
+  useEffect(() => {
+    const t = tokenDeQR(window.location.href)
+    if (t) { setPendiente(t); window.history.replaceState(null, '', window.location.pathname) }
+  }, [])
+  useEffect(() => {
+    if (!cred || !pendiente || !datos) return
+    const t = pendiente; setPendiente('')
+    marcar(cred, t).then(setResultado)
+  }, [cred, pendiente, datos])
   useEffect(() => {
     let c = null
     try { c = JSON.parse(localStorage.getItem('taller') || 'null') } catch (e) {}
@@ -87,7 +100,7 @@ function Taller() {
 
       <main className='max-w-2xl mx-auto p-4 pb-16'>
         {cargando ? <p className='text-gray-500'>Cargando…</p>
-          : !u ? <Login entrar={entrar} error={error} />
+          : !u ? <>{pendiente && <p className='mt-4 rounded-xl p-3 text-sm font-semibold' style={{ background: '#FFF4DC' }}>📷 Entra con tu usuario y queda registrada tu marca.</p>}<Login entrar={entrar} error={error} /></>
           : (
             <>
               <div className='flex justify-between items-center mb-4'>
@@ -95,14 +108,17 @@ function Taller() {
                 <button className='btn text-sm' onClick={() => cargar()}>↻ Actualizar</button>
               </div>
               {error && <p className='mb-3 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700'>{error}</p>}
+              <MarcarHoy cred={cred} resultado={resultado} setResultado={setResultado} />
               {(
                 <div className='grid grid-cols-3 gap-2 mb-4'>
-                  {(u.rol !== 'jefe' && u.seccion ? [['mio', '🔨 Mi trabajo'], ['semana', '📅 Semana'], ['recibir', '📦 Recibir'], ['inventario', '📋 Inventario'], ['manual', '📖 Manual']] : [['mio', '🏭 Producción'], ['recibir', '📦 Recibir'], ['inventario', '📋 Inventario'], ['manual', '📖 Manual']]).map(([k, l]) => (
+                  {(u.rol !== 'jefe' && u.seccion ? [['mio', '🔨 Mi trabajo'], ['semana', '📅 Semana'], ['puntos', '⭐ Mis puntos'], ['recibir', '📦 Recibir'], ['inventario', '📋 Inventario'], ['manual', '📖 Manual']] : [['mio', '🏭 Producción'], ['orden', '🧹 Orden'], ['recibir', '📦 Recibir'], ['inventario', '📋 Inventario'], ['manual', '📖 Manual']]).map(([k, l]) => (
                     <button key={k} onClick={() => setVista(k)} className={`px-1 py-2.5 text-sm font-semibold rounded-lg whitespace-nowrap ${vista === k ? 'text-white' : 'bg-white border border-gray-200 text-gray-600'}`} style={vista === k ? { background: NEGRO } : {}}>{l}</button>
                   ))}
                 </div>
               )}
-              {vista === 'recibir' ? <Recibir cred={cred} jefe={u.rol === 'jefe'} />
+              {vista === 'puntos' ? <MisPuntos cred={cred} />
+              : vista === 'orden' ? <OrdenPuestos cred={cred} />
+              : vista === 'recibir' ? <Recibir cred={cred} jefe={u.rol === 'jefe'} />
               : vista === 'inventario' ? <Inventario cred={cred} />
               : vista === 'manual' ? <Manual />
               : u.rol !== 'jefe' && u.seccion && vista === 'mio' ? (
