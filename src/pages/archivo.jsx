@@ -46,6 +46,7 @@ export default function Archivo() {
   const [items, setItems] = useState([])
   const [empresa, setEmpresa] = useState('todas')
   const [filtroTipo, setFiltroTipo] = useState('')
+  const [carpeta, setCarpeta] = useState('')
   const [q, setQ] = useState('')
   const [abierto, setAbierto] = useState(null)
   const [verAnt, setVerAnt] = useState({})
@@ -64,12 +65,13 @@ export default function Archivo() {
   // Agrupa versiones: mismo título en la misma empresa = un solo documento con historial
   const grupos = useMemo(() => {
     const t = q.trim().toLowerCase()
-    const f = items.filter(i => (empresa === 'todas' || i.empresa === empresa) && (!filtroTipo || i.tipo === filtroTipo) &&
+    const f = items.filter(i => (empresa === 'todas' || i.empresa === empresa) && (!filtroTipo || i.tipo === filtroTipo) && (!carpeta || i.carpeta === carpeta) &&
       (!t || [i.titulo, i.descripcion, i.contenido, (i.etiquetas || []).join(' ')].join(' ').toLowerCase().includes(t)))
     const m = new Map()
     for (const i of f) { const k = i.empresa + '|' + i.titulo.trim().toLowerCase(); if (!m.has(k)) m.set(k, []); m.get(k).push(i) }
     return [...m.values()].map(v => v.sort((a, b) => b.version - a.version || String(b.created_at).localeCompare(String(a.created_at))))
-  }, [items, empresa, filtroTipo, q])
+  }, [items, empresa, filtroTipo, carpeta, q])
+  const carpetas = [...new Set(items.filter(i => (empresa === 'todas' || i.empresa === empresa) && i.carpeta).map(i => i.carpeta))].sort()
 
   const cuenta = k => items.filter(i => k === 'todas' || i.empresa === k).length
   const hayEjemplos = items.some(i => i.ejemplo)
@@ -98,13 +100,21 @@ export default function Archivo() {
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         {[['todas', '🗂️', 'Todas'], ...EMPRESAS].map(([k, ic, n]) => (
-          <button key={k} onClick={() => setEmpresa(k)} className={`flex-shrink-0 rounded-2xl px-4 py-3 text-left border ${empresa === k ? 'border-transparent text-white' : 'border-gray-200 bg-white text-gray-800'}`} style={empresa === k ? { background: 'var(--chester-purple)' } : {}}>
+          <button key={k} onClick={() => { setEmpresa(k); setCarpeta('') }} className={`flex-shrink-0 rounded-2xl px-4 py-3 text-left border ${empresa === k ? 'border-transparent text-white' : 'border-gray-200 bg-white text-gray-800'}`} style={empresa === k ? { background: 'var(--chester-purple)' } : {}}>
             <div className="text-xl leading-none">{ic}</div>
             <div className="text-sm font-semibold mt-1 whitespace-nowrap">{n}</div>
             <div className={`text-xs ${empresa === k ? 'text-white/80' : 'text-gray-400'}`}>{cuenta(k)} guardado{cuenta(k) === 1 ? '' : 's'}</div>
           </button>
         ))}
       </div>
+
+      {carpetas.length > 0 && (
+        <div className="flex gap-2 flex-wrap">
+          {[['', '🗂️ Todo'], ...carpetas.map(c => [c, '📁 ' + c])].map(([k, l]) => (
+            <button key={k || 'todo'} onClick={() => setCarpeta(k)} className={`rounded-full px-3 py-1.5 text-sm border ${carpeta === k ? 'bg-gray-900 text-white border-transparent' : 'bg-white border-gray-200 text-gray-700'}`}>{l} <span className="opacity-60">{k ? items.filter(i => i.carpeta === k && (empresa === 'todas' || i.empresa === empresa)).length : ''}</span></button>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2 items-center">
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔎 Buscar en títulos y textos" className="flex-1 min-w-[200px]" aria-label="Buscar" />
@@ -115,7 +125,7 @@ export default function Archivo() {
         <button className="btn btn-primary" onClick={() => setNuevo(v => !v)}>{nuevo ? 'Cerrar' : '➕ Guardar algo aprobado'}</button>
       </div>
 
-      {nuevo && <NuevoForm empresaIni={empresa === 'todas' ? 'mr_chester' : empresa} items={items} listo={() => { setNuevo(false); cargar() }} />}
+      {nuevo && <NuevoForm empresaIni={empresa === 'todas' ? 'mr_chester' : empresa} carpetaIni={carpeta} items={items} listo={() => { setNuevo(false); cargar() }} />}
 
       {hayEjemplos && (
         <div className="rounded-xl p-3 text-sm flex flex-wrap gap-2 items-center justify-between" style={{ background: '#FFF7E0' }}>
@@ -137,7 +147,7 @@ export default function Archivo() {
                   <div className="text-3xl leading-none">{tic}</div>
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-gray-900">{i.titulo}</div>
-                    <div className="text-xs text-gray-500 mt-0.5">{eic} {en} · {tn} · aprobado el {fecha(i.aprobado_el)} · v{i.version}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">{eic} {en}{i.carpeta ? ` · 📁 ${i.carpeta}` : ''} · {tn} · aprobado el {fecha(i.aprobado_el)} · v{i.version}</div>
                   </div>
                 </div>
                 {i.descripcion && <p className="text-sm text-gray-600">{i.descripcion}</p>}
@@ -173,8 +183,8 @@ export default function Archivo() {
   )
 }
 
-function NuevoForm({ empresaIni, items, listo }) {
-  const [f, setF] = useState({ empresa: empresaIni, tipo: 'documento', titulo: '', descripcion: '', enlace: '', contenido: '', etiquetas: '', aprobado_el: hoyISO() })
+function NuevoForm({ empresaIni, carpetaIni, items, listo }) {
+  const [f, setF] = useState({ empresa: empresaIni, carpeta: carpetaIni || '', tipo: 'documento', titulo: '', descripcion: '', enlace: '', contenido: '', etiquetas: '', aprobado_el: hoyISO() })
   const [file, setFile] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
@@ -185,7 +195,7 @@ function NuevoForm({ empresaIni, items, listo }) {
     e.preventDefault()
     if (!f.titulo.trim()) return
     setGuardando(true)
-    const fila = { ...f, titulo: f.titulo.trim(), version, creado_por: 'Joseph', etiquetas: f.etiquetas.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean) }
+    const fila = { ...f, carpeta: f.carpeta.trim() || null, titulo: f.titulo.trim(), version, creado_por: 'Joseph', etiquetas: f.etiquetas.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean) }
     const { data, error } = await supabase.from('archivo').insert(fila).select().single()
     if (error) { alert('No se pudo guardar: ' + error.message); setGuardando(false); return }
     if (file) { try { await subir(data, file) } catch (er) { alert('Se guardó, pero el archivo no subió: ' + er.message) } }
@@ -200,6 +210,8 @@ function NuevoForm({ empresaIni, items, listo }) {
         <select value={f.tipo} onChange={e => set('tipo', e.target.value)} aria-label="Tipo">{TIPOS.map(([k, ic, n]) => <option key={k} value={k}>{ic} {n}</option>)}</select>
         <input type="date" value={f.aprobado_el} onChange={e => set('aprobado_el', e.target.value)} aria-label="Fecha de aprobación" />
       </div>
+      <input value={f.carpeta} onChange={e => set('carpeta', e.target.value)} list="carpetas-archivo" placeholder="📁 Carpeta (opcional, ej.: Fábrica nueva)" />
+      <datalist id="carpetas-archivo">{[...new Set(items.filter(i => i.empresa === f.empresa && i.carpeta).map(i => i.carpeta))].map(c => <option key={c} value={c} />)}</datalist>
       <input value={f.titulo} onChange={e => set('titulo', e.target.value)} placeholder="Título (ej.: Acuerdo de socios Günter)" required />
       {previa.length > 0 && <div className="text-xs text-gray-500">Ya existe con ese título: se guarda como <b>versión {version}</b> y la anterior queda en el historial.</div>}
       <input value={f.descripcion} onChange={e => set('descripcion', e.target.value)} placeholder="Qué es, en una frase" />
