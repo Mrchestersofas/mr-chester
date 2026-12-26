@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import {
   LayoutDashboard, ClipboardList, PlusCircle,
-  Wrench, Package, Calculator, Users, Factory, ShoppingCart, Menu, X, TrendingUp, Sun, FileText, CalendarDays, Truck, Wallet, LogOut, Target, MessageCircle, Landmark, GraduationCap, Headphones, BadgeDollarSign, Squirrel, Megaphone, Beef, ListChecks, BookOpen, PiggyBank, Flag
+  Wrench, Package, Calculator, Users, Factory, ShoppingCart, Menu, X, TrendingUp, Sun, FileText, CalendarDays, Truck, Wallet, LogOut, Target, MessageCircle, Landmark, GraduationCap, Headphones, BadgeDollarSign, Squirrel, Megaphone, Beef, ListChecks, BookOpen, PiggyBank, Flag, Archive
 } from 'lucide-react'
 
 const navItems = [
@@ -13,6 +13,7 @@ const navItems = [
   { href: '/plan',          label: 'Plan 2027',     icon: Flag },
   { href: '/tareas',        label: 'Tareas',        icon: ListChecks },
   { href: '/manual',        label: 'Manual',        icon: BookOpen },
+  { href: '/archivo',       label: 'Archivo',       icon: Archive },
   { href: '/pedidos',       label: 'Pedidos',       icon: ClipboardList },
   { href: '/pedidos/nuevo', label: 'Nuevo pedido',  icon: PlusCircle },
   { href: '/crm',           label: 'CRM',           icon: Target },
@@ -71,7 +72,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     if (!PAGINAS_VENDEDOR.includes(router.pathname)) return <div className="flex items-center justify-center h-screen text-gray-400 text-sm">Cargando…</div>
     return <Marco email={email} items={navItems.filter(n => PAGINAS_VENDEDOR.includes(n.href))}>{children}</Marco>
   }
-  return <Marco email={email} items={navItems}>{children}</Marco>
+  // El Archivo de empresas es privado: solo lo ve Joseph
+  return <Marco email={email} items={navItems.filter(n => n.href !== '/archivo' || email === 'josephtoledo@gmail.com')}>{children}</Marco>
 }
 
 function LoginERP() {
