@@ -11,6 +11,8 @@ const EMPRESAS = [
   ['campus360', '🏫', 'Campus 360'],
   ['mentoria', '🎓', 'MentorIA 360'],
   ['smoked_house', '🔥', 'The Smoked House'],
+  ['colegio', '📚', 'Colegio'],
+  ['barmitzva', '✡️', 'Bar Mitzvah Jackie'],
   ['personal', '👤', 'Personal'],
 ]
 const TIPOS = [
