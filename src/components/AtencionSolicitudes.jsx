@@ -5,6 +5,16 @@ import { supabase } from '@/lib/supabase'
 const TEMAS = { entrega: '📅 Entrega', pagos: '💵 Pagos', direccion: '🏠 Dirección o datos', garantia: '🛠️ Garantía', otro: '💬 Otro' }
 const TIPO_COMUNICADO = 'nueva_atencion_2026'
 
+// Respuestas rápidas: el texto se pone en la caja y se puede editar antes de enviar.
+// El saludo ("Hola, Nombre:") y la firma de El equipo de Mr. Chester ya los pone el correo.
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+function fechaLarga(iso) { const [y, m, d] = iso.split('-').map(Number); const f = new Date(y, m - 1, d); return `${DIAS[f.getDay()]} ${d} de ${MESES[m - 1]} de ${y}` }
+const RAPIDAS = [
+  { k: 'entrega', t: '📅 Fecha de entrega', fecha: true,
+    texto: (num, f) => `Te confirmamos que tu pedido${num ? ' ' + num : ''} tiene fecha de entrega el ${fechaLarga(f)}.\n\nAntes de la entrega te escribimos por WhatsApp para coordinar la hora. Puedes seguir el estado de tu pedido en cualquier momento en seguimiento.mrchester.com.co.` },
+]
+
 async function token() { const { data } = await supabase.auth.getSession(); return data?.session?.access_token || '' }
 function haceCuanto(iso) {
   const h = (Date.now() - new Date(iso).getTime()) / 36e5
@@ -55,6 +65,21 @@ function Solicitud({ s, recargar }) {
   const [texto, setTexto] = useState('')
   const [estado, setEstado] = useState('')
   const [msg, setMsg] = useState('')
+  const [rapida, setRapida] = useState(null)
+  const [fecha, setFecha] = useState('')
+  async function abrirRapida(r) {
+    if (rapida?.k === r.k) { setRapida(null); return }
+    setRapida(r)
+    if (r.fecha && !fecha && s.pedido_numero) {
+      const { data } = await supabase.from('pedidos').select('fecha_entrega').eq('numero', s.pedido_numero).maybeSingle()
+      if (data?.fecha_entrega) setFecha(String(data.fecha_entrega).slice(0, 10))
+    }
+  }
+  function usarRapida() {
+    if (rapida.fecha && !fecha) return
+    setTexto(rapida.texto(s.pedido_numero, fecha)); setRapida(null)
+    setTimeout(() => document.getElementById('r-' + s.id)?.focus(), 50)
+  }
   const vencida = s.estado === 'nueva' && (Date.now() - new Date(s.created_at).getTime()) > 24 * 36e5
   async function responder() {
     setEstado('enviando'); setMsg('')
@@ -74,6 +99,25 @@ function Solicitud({ s, recargar }) {
         <div className='rounded-lg bg-green-50 p-2 text-sm'><span className='text-xs font-semibold text-green-700'>✓ Respondida {s.respondida_at ? haceCuanto(s.respondida_at) : ''}</span><p className='whitespace-pre-line'>{s.respuesta}</p></div>
       ) : (
         <>
+          <div className='flex flex-wrap items-center gap-2'>
+            <span className='text-xs font-semibold text-gray-500'>⚡ Respuestas rápidas:</span>
+            {RAPIDAS.map(r => (
+              <button key={r.k} type='button' onClick={() => abrirRapida(r)} className={`rounded-full px-3 py-1 text-sm font-medium ${rapida?.k === r.k ? 'bg-gray-900 text-white' : s.tema === r.k ? 'border-2 border-amber-400 bg-amber-50 text-gray-800' : 'border border-gray-200 bg-white text-gray-700'}`}>{r.t}</button>
+            ))}
+          </div>
+          {rapida && (
+            <div className='rounded-lg border border-amber-300 bg-amber-50 p-2 space-y-2'>
+              {rapida.fecha && (
+                <label className='flex flex-wrap items-center gap-2 text-sm'>
+                  <span className='font-medium'>Fecha de entrega:</span>
+                  <input type='date' value={fecha} onChange={e => setFecha(e.target.value)} className='w-auto' aria-label='Fecha de entrega' />
+                  {fecha && <span className='text-xs text-gray-600'>{fechaLarga(fecha)}</span>}
+                </label>
+              )}
+              <button type='button' className='btn btn-primary w-full justify-center' disabled={rapida.fecha && !fecha} onClick={usarRapida}>Poner esta respuesta</button>
+              <p className='text-xs text-gray-500'>{s.pedido_numero ? 'Si el pedido tiene fecha en el ERP, ya viene puesta. ' : ''}Después puedes cambiar el texto antes de enviar.</p>
+            </div>
+          )}
           <label htmlFor={'r-' + s.id} className='text-xs text-gray-500'>Respuesta (le llega al cliente por correo, firmada por El equipo de Mr. Chester)</label>
           <textarea id={'r-' + s.id} rows={4} className='w-full' value={texto} onChange={e => setTexto(e.target.value)} placeholder='Hola, claro que sí…' />
           <button type='button' className='btn w-full justify-center' disabled={estado === 'enviando' || estado === 'ok' || texto.trim().length < 2} onClick={responder}>
