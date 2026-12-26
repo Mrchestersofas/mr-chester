@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import {
   LayoutDashboard, ClipboardList, PlusCircle,
-  Wrench, Package, Calculator, Users, Factory, ShoppingCart, Menu, X, TrendingUp, Sun, FileText, CalendarDays, Truck, Wallet, LogOut, Target, MessageCircle, Landmark, GraduationCap, Headphones, BadgeDollarSign, Squirrel, Megaphone, Beef, ListChecks, BookOpen, PiggyBank, Flag, Archive, Award
+  Wrench, Package, Calculator, Users, Factory, ShoppingCart, Menu, X, TrendingUp, Sun, FileText, CalendarDays, Truck, Wallet, LogOut, Target, MessageCircle, Landmark, GraduationCap, Headphones, BadgeDollarSign, Squirrel, Megaphone, Beef, ListChecks, BookOpen, PiggyBank, Flag, Archive, Award, Rocket
 } from 'lucide-react'
 
 const navItems = [
@@ -37,6 +37,7 @@ const navItems = [
   { href: '/capacitacion',  label: 'Capacitación',  icon: GraduationCap },
   { href: '/nuts',          label: 'Mr. Nuts',      icon: Squirrel },
   { href: '/gunter',        label: 'Günter',        icon: Beef },
+  { href: '/campus',        label: 'Campus 360',    icon: Rocket },
 ]
 
 // Quiénes pueden entrar al ERP. El usuario "joseph" usa su correo; los demás, usuario@envios.mrchester.com.co
