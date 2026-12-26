@@ -79,7 +79,7 @@ export default function C360Inicio({ datos, ir }) {
         <div className='rounded-3xl p-5 space-y-3' style={{ background: NOCHE, color: '#fff' }}>
           <h2 className='font-bold text-lg' style={{ fontFamily: 'Sora, system-ui, sans-serif' }}>⚡ Atajos</h2>
           <div className='grid grid-cols-2 gap-2'>
-            {[['🧲', 'Agregar un colegio', 'prospeccion'], ['🎯', 'Ver el CRM', 'pipeline'], ['🏫', 'Clientes', 'clientes'], ['💼', 'Plantillas LinkedIn', 'prospeccion']].map(([i, t, k]) => (
+            {[['🧲', 'Agregar un colegio', 'prospeccion'], ['🎯', 'Ver el CRM', 'pipeline'], ['🧾', 'Hacer una cotización', 'cotizador'], ['💼', 'Plantillas LinkedIn', 'prospeccion']].map(([i, t, k]) => (
               <button key={t} onClick={() => ir(k)} className='rounded-2xl p-3 text-left font-semibold text-sm' style={{ background: 'rgba(255,255,255,.1)' }}><span className='text-xl block'>{i}</span>{t}</button>
             ))}
           </div>

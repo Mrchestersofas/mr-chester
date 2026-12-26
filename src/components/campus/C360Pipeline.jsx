@@ -7,7 +7,7 @@ import { ETAPAS, ABIERTAS, ACTIVIDADES, PLANES, NOCHE, ORBITA, ORBITA_TXT, ORBIT
 
 const tarjeta = { background: '#fff', border: `1px solid ${LINE}` }
 
-export default function C360Pipeline({ datos, rpc, yo, abrir }) {
+export default function C360Pipeline({ datos, rpc, yo, abrir, ir }) {
   const cs = datos.colegios || [], cfg = datos.config || {}
   const [modo, setModo] = useState('tablero')
   const [q, setQ] = useState('')
@@ -68,7 +68,7 @@ export default function C360Pipeline({ datos, rpc, yo, abrir }) {
       {nuevo && <Modal titulo='➕ Nuevo colegio' cerrar={() => setNuevo(false)}>
         <C360Form equipo={datos.equipo} inicial={{ responsable: yo.nombre }} cancelar={() => setNuevo(false)} guardar={async f => { const id = await rpc('c360_guardar_colegio', { p_c: f }); setNuevo(false); setSel(id) }} />
       </Modal>}
-      {actual && <Ficha c={actual} cfg={cfg} datos={datos} rpc={rpc} yo={yo} cerrar={() => setSel(null)} />}
+      {actual && <Ficha c={actual} cfg={cfg} datos={datos} rpc={rpc} yo={yo} ir={ir} cerrar={() => setSel(null)} />}
     </div>
   )
 }
@@ -104,7 +104,7 @@ export function Modal({ titulo, cerrar, children, ancho = 'max-w-2xl' }) {
   )
 }
 
-function Ficha({ c, cfg, datos, rpc, yo, cerrar }) {
+function Ficha({ c, cfg, datos, rpc, yo, ir, cerrar }) {
   const [tab, setTab] = useState('resumen')
   const [editar, setEditar] = useState(false)
   const [perder, setPerder] = useState(false)
@@ -137,7 +137,7 @@ function Ficha({ c, cfg, datos, rpc, yo, cerrar }) {
         </div>
         {tab === 'resumen' && <Resumen c={c} cfg={cfg} rpc={rpc} editar={() => setEditar(true)} />}
         {tab === 'historial' && <Historial c={c} rpc={rpc} />}
-        {tab === 'propuesta' && <Propuesta c={c} cfg={cfg} rpc={rpc} />}
+        {tab === 'propuesta' && <><button onClick={() => ir('cotizador', c.id)} className='w-full rounded-2xl py-3 font-bold text-white' style={{ background: PULSO }}>🧾 Hacer la cotización en PDF</button><Propuesta c={c} cfg={cfg} rpc={rpc} /></>}
         {yo.rol === 'admin' && <div className='text-right'><button className='text-xs underline' style={{ color: INK_MUTED }} onClick={async () => { if (confirm(`¿Borrar ${c.nombre} con todo su historial? No se puede deshacer.`)) { await rpc('c360_borrar_colegio', { p_id: c.id }); cerrar() } }}>🗑️ Borrar colegio</button></div>}
       </div>
     </Modal>
@@ -284,7 +284,7 @@ function Propuesta({ c, cfg, rpc }) {
         <div className='space-y-2'><b className='text-sm'>Propuestas anteriores</b>
           {c.propuestas.map(p => (
             <div key={p.id} className='rounded-2xl p-3 flex flex-wrap gap-2 items-center text-sm' style={{ background: '#F4F7FB' }}>
-              <span className='flex-1'>{fechaCorta(p.created_at)} · {plan(p.plan).l} · <b>{pesos(p.mensual)}</b>/mes + {pesos(p.implementacion)}</span>
+              <span className='flex-1'>{p.numero ? <b>C360-{p.numero} · </b> : null}{fechaCorta(p.created_at)} · {plan(p.plan).l} · <b>{pesos(p.mensual)}</b>/mes + {pesos(p.implementacion)}</span>
               <select value={p.estado} onChange={e => rpc('c360_propuesta', { p_p: { id: p.id, estado: e.target.value } })} className='w-auto'>{['borrador', 'enviada', 'aceptada', 'rechazada'].map(x => <option key={x}>{x}</option>)}</select>
             </div>
           ))}

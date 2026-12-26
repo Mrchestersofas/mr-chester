@@ -10,16 +10,18 @@ import C360Pipeline from '@/components/campus/C360Pipeline'
 import C360Prospeccion from '@/components/campus/C360Prospeccion'
 import C360Clientes from '@/components/campus/C360Clientes'
 import C360Ajustes from '@/components/campus/C360Ajustes'
+import C360Cotizador from '@/components/campus/C360Cotizador'
 import Simbolo from '@/components/campus/Simbolo'
 
 const MODULOS = [
   { k: 'inicio', l: 'Inicio', i: '🏠', roles: ['admin', 'socio', 'comercial'] },
   { k: 'pipeline', l: 'Colegios (CRM)', i: '🎯', roles: ['admin', 'socio', 'comercial'] },
+  { k: 'cotizador', l: 'Cotizador', i: '🧾', roles: ['admin', 'socio', 'comercial'] },
   { k: 'prospeccion', l: 'Prospección', i: '🧲', roles: ['admin', 'socio', 'comercial'] },
   { k: 'clientes', l: 'Clientes', i: '🏫', roles: ['admin', 'socio'] },
   { k: 'ajustes', l: 'Ajustes', i: '⚙️', roles: ['admin'] },
 ]
-const COMP = { inicio: C360Inicio, pipeline: C360Pipeline, prospeccion: C360Prospeccion, clientes: C360Clientes, ajustes: C360Ajustes }
+const COMP = { inicio: C360Inicio, pipeline: C360Pipeline, prospeccion: C360Prospeccion, cotizador: C360Cotizador, clientes: C360Clientes, ajustes: C360Ajustes }
 
 function Campus() {
   const [cred, setCred] = useState(null)
@@ -94,17 +96,17 @@ function Campus() {
   return (
     <Fondo>
       <div className='flex min-h-screen'>
-        <aside className='hidden md:block w-60 flex-none sticky top-0 h-screen overflow-y-auto' style={{ background: NOCHE }}><Marca /><Menu /></aside>
+        <aside className='c360-noprint hidden md:block w-60 flex-none sticky top-0 h-screen overflow-y-auto' style={{ background: NOCHE }}><Marca /><Menu /></aside>
         {menu && <div className='fixed inset-0 z-40 md:hidden' style={{ background: 'rgba(0,0,0,.45)' }} onClick={() => setMenu(false)}><aside className='w-64 h-full overflow-y-auto' style={{ background: NOCHE }} onClick={e => e.stopPropagation()}><Marca /><Menu /></aside></div>}
         <div className='flex-1 min-w-0'>
-          <header className='md:hidden sticky top-0 z-30 flex items-center justify-between px-3' style={{ background: NOCHE, color: '#fff', paddingTop: 'env(safe-area-inset-top, 0px)', minHeight: 60 }}>
+          <header className='c360-noprint md:hidden sticky top-0 z-30 flex items-center justify-between px-3' style={{ background: NOCHE, color: '#fff', paddingTop: 'env(safe-area-inset-top, 0px)', minHeight: 60 }}>
             <button aria-label='Abrir menú' onClick={() => setMenu(true)} className='text-2xl w-11 h-11'>☰</button>
             <span style={{ fontFamily: 'Sora, system-ui, sans-serif', fontWeight: 700, fontSize: 18 }}>{actual?.i} {actual?.l}</span>
             <span className='w-11' />
           </header>
           <main className='max-w-6xl mx-auto p-4 md:p-6 pb-28'>
             {error && <p className='rounded-xl p-3 mb-4 text-sm' style={{ background: '#FDECEC', color: '#9B1C1C' }}>{error}</p>}
-            <h1 className='hidden md:block text-2xl font-bold mb-4' style={{ color: NOCHE, fontFamily: 'Sora, system-ui, sans-serif' }}>{actual?.i} {actual?.l}</h1>
+            <h1 className='c360-noprint hidden md:block text-2xl font-bold mb-4' style={{ color: NOCHE, fontFamily: 'Sora, system-ui, sans-serif' }}>{actual?.i} {actual?.l}</h1>
             {Comp && <Comp datos={datos} rpc={rpc} yo={yo} ir={ir} abrir={abrir} />}
           </main>
         </div>
@@ -117,7 +119,7 @@ export default Campus
 
 function Fondo({ children }) {
   return (
-    <div style={{ minHeight: '100vh', background: SURFACE, color: NOCHE, fontFamily: '"DM Sans", system-ui, sans-serif' }}>
+    <div className='c360-fondo' style={{ minHeight: '100vh', background: SURFACE, color: NOCHE, fontFamily: '"DM Sans", system-ui, sans-serif' }}>
       <Head><title>Campus 360 · Gestión</title><meta name='viewport' content='width=device-width, initial-scale=1' /><link href='https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Sora:wght@700;800&display=swap' rel='stylesheet' /></Head>
       {children}
     </div>
