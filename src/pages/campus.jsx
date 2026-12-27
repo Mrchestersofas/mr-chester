@@ -11,6 +11,7 @@ import C360Prospeccion from '@/components/campus/C360Prospeccion'
 import C360Clientes from '@/components/campus/C360Clientes'
 import C360Ajustes from '@/components/campus/C360Ajustes'
 import C360Cotizador from '@/components/campus/C360Cotizador'
+import C360Redes from '@/components/campus/C360Redes'
 import Simbolo from '@/components/campus/Simbolo'
 
 const MODULOS = [
@@ -18,10 +19,11 @@ const MODULOS = [
   { k: 'pipeline', l: 'Colegios (CRM)', i: '🎯', roles: ['admin', 'socio', 'comercial'] },
   { k: 'cotizador', l: 'Cotizador', i: '🧾', roles: ['admin', 'socio', 'comercial'] },
   { k: 'prospeccion', l: 'Prospección', i: '🧲', roles: ['admin', 'socio', 'comercial'] },
+  { k: 'redes', l: 'Redes', i: '📱', roles: ['admin', 'socio'] },
   { k: 'clientes', l: 'Clientes', i: '🏫', roles: ['admin', 'socio'] },
   { k: 'ajustes', l: 'Ajustes', i: '⚙️', roles: ['admin'] },
 ]
-const COMP = { inicio: C360Inicio, pipeline: C360Pipeline, prospeccion: C360Prospeccion, cotizador: C360Cotizador, clientes: C360Clientes, ajustes: C360Ajustes }
+const COMP = { inicio: C360Inicio, pipeline: C360Pipeline, prospeccion: C360Prospeccion, cotizador: C360Cotizador, redes: C360Redes, clientes: C360Clientes, ajustes: C360Ajustes }
 
 function Campus() {
   const [cred, setCred] = useState(null)

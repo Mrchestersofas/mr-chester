@@ -62,16 +62,17 @@ function Precios({ datos, rpc, caja }) {
   const setPlan = (k, x) => setV(s => ({ ...s, planes: { ...(s.planes || {}), [k]: num(x) } }))
   return (
     <div className='rounded-3xl p-4 space-y-3' style={caja}>
-      <h2 className='font-bold text-lg' style={{ fontFamily: 'Sora, system-ui, sans-serif' }}>💲 Precios</h2>
+      <h2 className='font-bold text-lg' style={{ fontFamily: 'Sora, system-ui, sans-serif' }}>💲 Precios y datos</h2>
       <p className='text-sm' style={{ color: INK_MUTED }}>Con estos valores se calculan las propuestas y el valor de cada colegio en el CRM.</p>
       <div className='grid grid-cols-1 md:grid-cols-3 gap-2'>
         {PLANES.map(p => <label key={p.k} className='text-sm font-semibold'>{p.l} · por estudiante/mes<input className='w-full mt-1' inputMode='numeric' value={v.planes?.[p.k] ?? ''} onChange={e => setPlan(p.k, e.target.value)} /><span className='text-xs font-normal' style={{ color: INK_MUTED }}>{p.d}</span></label>)}
         <label className='text-sm font-semibold'>Mensualidad fija<input className='w-full mt-1' inputMode='numeric' value={v.fijo ?? ''} onChange={e => setV({ ...v, fijo: num(e.target.value) })} /></label>
         <label className='text-sm font-semibold'>Implementación (una vez)<input className='w-full mt-1' inputMode='numeric' value={v.implementacion ?? ''} onChange={e => setV({ ...v, implementacion: num(e.target.value) })} /></label>
         <label className='text-sm font-semibold'>Red de exalumnos / mes<input className='w-full mt-1' inputMode='numeric' value={v.exalumnos ?? ''} onChange={e => setV({ ...v, exalumnos: num(e.target.value) })} /></label>
+        <label className='text-sm font-semibold'>Instagram de Campus 360<input className='w-full mt-1' autoCapitalize='none' placeholder='usuario sin @' value={v.instagram || ''} onChange={e => setV({ ...v, instagram: e.target.value.replace(/[@\s]/g, '') })} /></label>
         <label className='text-sm font-semibold'>Plan por defecto<select className='w-full mt-1' value={v.plan_defecto || 'seguro'} onChange={e => setV({ ...v, plan_defecto: e.target.value })}>{PLANES.map(p => <option key={p.k} value={p.k}>{p.l}</option>)}</select></label>
       </div>
-      <div className='flex items-center gap-3'><button onClick={async () => { await rpc('c360_config_guardar', { p_v: v }); setOk('✓ Precios guardados') }} className='rounded-xl px-4 py-2 font-bold text-white' style={{ background: NOCHE }}>Guardar precios</button>{ok && <span className='text-sm' style={{ color: MENTA }}>{ok}</span>}<span className='text-xs' style={{ color: INK_MUTED }}>Ej.: 600 estudiantes en Seguro = {pesos(600 * (v.planes?.seguro || 0))}/mes</span></div>
+      <div className='flex items-center gap-3'><button onClick={async () => { await rpc('c360_config_guardar', { p_v: v }); setOk('✓ Guardado') }} className='rounded-xl px-4 py-2 font-bold text-white' style={{ background: NOCHE }}>Guardar</button>{ok && <span className='text-sm' style={{ color: MENTA }}>{ok}</span>}<span className='text-xs' style={{ color: INK_MUTED }}>Ej.: 600 estudiantes en Seguro = {pesos(600 * (v.planes?.seguro || 0))}/mes</span></div>
     </div>
   )
 }
