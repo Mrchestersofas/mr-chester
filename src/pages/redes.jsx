@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { bogota, diaISO, horaTxt, hora12, subirHistoria } from '@/lib/redes'
+import RedesCampanas from '@/components/RedesCampanas'
 
 /* Redes sociales de Mr. Chester.
    Joseph (o Mónica) sube fotos y videos aquí. Claude, dos veces al día, escribe el copy,
@@ -19,41 +21,6 @@ const ICONO = { historia: '📸', post: '🛋️', reel: '🎬', auto: '✨' }
 const NOMBRE = { historia: 'Historia', post: 'Post', reel: 'Reel', auto: 'Tú decides' }
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 
-const bogota = d => new Date(new Date(d).getTime() - 5 * 3600 * 1000) // hora de Bogotá en campos UTC
-const diaISO = d => bogota(d).toISOString().slice(0, 10)
-const horaTxt = d => bogota(d).toISOString().slice(11, 16)
-const hora12 = hhmm => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}` }
-
-// Versión vertical 9:16 para historias: la foto completa al centro sobre un fondo difuminado de ella misma,
-// para que Instagram no la recorte.
-function cargarImagen(src) {
-  return new Promise((ok, mal) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = mal; im.src = src })
-}
-async function versionHistoria(src) {
-  const im = await cargarImagen(src)
-  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H
-  const g = c.getContext('2d')
-  // Fondo: la misma foto en miniatura y ampliada (queda difuminada en cualquier celular) y oscurecida
-  const mini = document.createElement('canvas'); mini.width = 27; mini.height = 48
-  const m = mini.getContext('2d'), cubre = Math.max(27 / im.width, 48 / im.height)
-  m.drawImage(im, (27 - im.width * cubre) / 2, (48 - im.height * cubre) / 2, im.width * cubre, im.height * cubre)
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'
-  g.drawImage(mini, 0, 0, W, H)
-  g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 0, W, H)
-  const cabe = Math.min(W / im.width, H / im.height)
-  const w = im.width * cabe, h = im.height * cabe
-  g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 40
-  g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h)
-  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9))
-}
-async function subirHistoria(src) {
-  const blob = await versionHistoria(src)
-  const ruta = `historias/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
-  const up = await supabase.storage.from('redes').upload(ruta, blob, { contentType: 'image/jpeg', upsert: false })
-  if (up.error) throw up.error
-  return supabase.storage.from('redes').getPublicUrl(ruta).data.publicUrl
-}
-
 function cuposDelDia(iso) {
   const dow = new Date(iso + 'T12:00:00Z').getUTCDay()
   const c = [...HORARIO]
@@ -62,6 +29,7 @@ function cuposDelDia(iso) {
 }
 
 export default function Redes() {
+  const [tab, setTab] = useState('semana')
   const [piezas, setPiezas] = useState(null)
   const [nuevas, setNuevas] = useState([])
   const [subiendo, setSubiendo] = useState(false)
@@ -71,14 +39,14 @@ export default function Redes() {
   async function cargar() {
     const desde = new Date(Date.now() - 3 * 86400000).toISOString()
     const { data } = await supabase.from('redes_piezas').select('*').or(`estado.eq.pendiente,programado_para.gte.${desde}`).order('programado_para', { ascending: true, nullsFirst: true }).limit(300)
-    setPiezas(data || [])
+    setPiezas((data || []).filter(p => !p.ejemplo))
   }
   useEffect(() => { cargar() }, [])
   // Las fotos que todavía no tienen versión vertical para historia, se la hacemos aquí
   const [preparando, setPreparando] = useState(0)
   useEffect(() => {
     if (!piezas) return
-    const faltan = piezas.filter(p => !p.es_video && !p.media_historia && ['pendiente', 'programado'].includes(p.estado))
+    const faltan = piezas.filter(p => p.media_url && !p.es_video && !p.media_historia && ['historia', 'post', 'auto'].includes(p.tipo) && ['pendiente', 'programado'].includes(p.estado))
     if (!faltan.length) return
     let vivo = true
     ;(async () => {
@@ -130,8 +98,8 @@ export default function Redes() {
   }
 
   if (!piezas) return <div className="p-6 text-gray-400">Cargando…</div>
-  const pendientes = piezas.filter(p => p.estado === 'pendiente')
-  const programadas = piezas.filter(p => ['programado', 'publicado'].includes(p.estado) && p.programado_para)
+  const pendientes = piezas.filter(p => p.estado === 'pendiente' && !p.campana_id)
+  const programadas = piezas.filter(p => ['programado', 'publicado'].includes(p.estado) && p.programado_para && ['historia', 'post', 'reel'].includes(p.tipo_final || p.tipo))
   const errores = piezas.filter(p => p.estado === 'error')
   const hoy = diaISO(Date.now())
   const dias = Array.from({ length: 7 }, (_, k) => diaISO(Date.now() + k * 86400000))
@@ -146,6 +114,10 @@ export default function Redes() {
         <h1 className="text-2xl font-bold">📱 Redes · @mrchestersofas</h1>
         <p className="text-sm text-gray-500">Sube fotos o videos. Claude escribe el copy y los programa a la mejor hora en Instagram.</p>
       </div>
+      <div className="flex gap-2">
+        {[['semana', '🗓️ Día a día'], ['campanas', '🎯 Campañas']].map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-xl py-2.5 font-bold border ${tab === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white'}`}>{l}</button>)}
+      </div>
+      {tab === 'campanas' ? <RedesCampanas /> : <>
 
       {/* Meta de hoy */}
       <div className="grid grid-cols-3 gap-3">
@@ -223,6 +195,7 @@ export default function Redes() {
         })}
       </section>
 
+      </>}
       {ver && <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-3" onClick={() => setVer(null)}>
         <div className="bg-white rounded-2xl p-4 w-full max-w-md space-y-3 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
           {ver.es_video ? <video src={ver.media_url} controls className="w-full rounded-xl bg-black" /> : <img src={(ver.tipo_final || ver.tipo) === 'historia' && ver.media_historia ? ver.media_historia : ver.media_url} alt="" className={`rounded-xl ${(ver.tipo_final || ver.tipo) === 'historia' && ver.media_historia ? 'mx-auto max-h-[55vh]' : 'w-full'}`} />}
@@ -255,6 +228,7 @@ function Mini({ p, onClick }) {
       {p.es_video ? <video src={p.media_url} className="w-full h-full object-cover" muted /> : <img src={p.media_url} alt="" className="w-full h-full object-cover" />}
       <span className="absolute top-1 left-1 text-xs bg-white/90 rounded-full px-1.5">{ICONO[t]}</span>
       {p.estado === 'publicado' && <span className="absolute bottom-1 right-1 text-xs bg-green-600 text-white rounded-full px-1.5">✓</span>}
+      {p.campana_id && <span className="absolute bottom-1 left-1 text-[10px] bg-gray-900 text-white rounded-full px-1.5">🎯</span>}
     </div>
     <div className="text-[11px] text-gray-600 mt-1 leading-tight">{p.programado_para ? hora12(horaTxt(p.programado_para)) : 'Por programar'}<br />{NOMBRE[t]}</div>
   </button>
