@@ -11,6 +11,7 @@ import GunVentas from '@/components/gunter/GunVentas'
 import GunFinanzas from '@/components/gunter/GunFinanzas'
 import GunAjustes from '@/components/gunter/GunAjustes'
 import GunPlanear from '@/components/gunter/GunPlanear'
+import MarcaRedes from '@/components/MarcaRedes'
 
 /* Günter · Salchichas alemanas. ERP con menú por módulos; cada persona entra con usuario + PIN:
    caja → POS, Caja, Producción (con la lista del día), Inventario · socio (Juan Pablo) → Planear, Ventas, Finanzas, Inventario (solo ver) · admin → todo.
@@ -25,9 +26,10 @@ const MODULOS = [
   { k: 'compras', l: 'Compras', i: '🚚', roles: ['admin'] },
   { k: 'ventas', l: 'Ventas', i: '📊', roles: ['admin', 'socio'] },
   { k: 'finanzas', l: 'Finanzas', i: '💰', roles: ['admin', 'socio'] },
+  { k: 'redes', l: 'Redes', i: '📱', roles: ['admin', 'socio'] },
   { k: 'ajustes', l: 'Ajustes', i: '⚙️', roles: ['admin'] },
 ]
-const COMP = { pos: GunPOS, caja: GunCaja, produccion: GunProduccion, inventario: GunInventario, compras: GunCompras, planear: GunPlanear, ventas: GunVentas, finanzas: GunFinanzas, ajustes: GunAjustes }
+const COMP = { pos: GunPOS, caja: GunCaja, produccion: GunProduccion, inventario: GunInventario, compras: GunCompras, planear: GunPlanear, ventas: GunVentas, finanzas: GunFinanzas, ajustes: GunAjustes, redes: ({ cred, yo }) => <MarcaRedes marca='gunter' cred={cred} color={VERDE} esAdmin={yo.rol === 'admin'} /> }
 
 function Gunter() {
   const [cred, setCred] = useState(null)
@@ -113,7 +115,7 @@ function Gunter() {
           <main className='max-w-6xl mx-auto p-4 pb-28'>
             {error && <p className='rounded-xl p-3 mb-4 text-sm' style={{ background: '#FDECEC', color: '#9B1C1C' }}>{error}</p>}
             <h1 className='hidden md:block text-2xl font-bold mb-4' style={{ color: VERDE }}>{actual?.i} {actual?.l}</h1>
-            {Comp && <Comp datos={datos} rpc={rpc} yo={yo} ir={ir} />}
+            {Comp && <Comp datos={datos} rpc={rpc} yo={yo} ir={ir} cred={cred} />}
           </main>
         </div>
       </div>

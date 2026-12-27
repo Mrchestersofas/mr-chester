@@ -11,7 +11,7 @@ import C360Prospeccion from '@/components/campus/C360Prospeccion'
 import C360Clientes from '@/components/campus/C360Clientes'
 import C360Ajustes from '@/components/campus/C360Ajustes'
 import C360Cotizador from '@/components/campus/C360Cotizador'
-import C360Redes from '@/components/campus/C360Redes'
+import MarcaRedes from '@/components/MarcaRedes'
 import Simbolo from '@/components/campus/Simbolo'
 
 const MODULOS = [
@@ -23,7 +23,7 @@ const MODULOS = [
   { k: 'clientes', l: 'Clientes', i: '🏫', roles: ['admin', 'socio'] },
   { k: 'ajustes', l: 'Ajustes', i: '⚙️', roles: ['admin'] },
 ]
-const COMP = { inicio: C360Inicio, pipeline: C360Pipeline, prospeccion: C360Prospeccion, cotizador: C360Cotizador, redes: C360Redes, clientes: C360Clientes, ajustes: C360Ajustes }
+const COMP = { inicio: C360Inicio, pipeline: C360Pipeline, prospeccion: C360Prospeccion, cotizador: C360Cotizador, redes: ({ cred, yo }) => <MarcaRedes marca='campus' cred={cred} color={NOCHE} esAdmin={yo.rol === 'admin'} />, clientes: C360Clientes, ajustes: C360Ajustes }
 
 function Campus() {
   const [cred, setCred] = useState(null)
@@ -109,7 +109,7 @@ function Campus() {
           <main className='max-w-6xl mx-auto p-4 md:p-6 pb-28'>
             {error && <p className='rounded-xl p-3 mb-4 text-sm' style={{ background: '#FDECEC', color: '#9B1C1C' }}>{error}</p>}
             <h1 className='c360-noprint hidden md:block text-2xl font-bold mb-4' style={{ color: NOCHE, fontFamily: 'Sora, system-ui, sans-serif' }}>{actual?.i} {actual?.l}</h1>
-            {Comp && <Comp datos={datos} rpc={rpc} yo={yo} ir={ir} abrir={abrir} />}
+            {Comp && <Comp datos={datos} rpc={rpc} yo={yo} ir={ir} abrir={abrir} cred={cred} />}
           </main>
         </div>
       </div>

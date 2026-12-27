@@ -8,6 +8,7 @@ import NutsCompras from '@/components/nuts/NutsCompras'
 import NutsPlanear from '@/components/nuts/NutsPlanear'
 import NutsAdmin from '@/components/nuts/NutsAdmin'
 import NutsCotizaciones from '@/components/nuts/NutsCotizaciones'
+import MarcaRedes from '@/components/MarcaRedes'
 import { CARAMELO, mensaje } from '@/lib/nuts'
 
 /* Mr. Nuts: ERP con menú por módulos. Cada persona entra con usuario + PIN y ve solo sus módulos:
@@ -24,6 +25,7 @@ const MODULOS = [
   { k: 'inventario', l: 'Inventario', i: '📋', roles: ['tienda', 'produccion', 'vendedora', 'admin'] },
   { k: 'ventas', l: 'Ventas', i: '📊', roles: ['admin'] },
   { k: 'control', l: 'Control', i: '🔍', roles: ['admin'] },
+  { k: 'redes', l: 'Redes', i: '📱', roles: ['admin'] },
   { k: 'ajustes', l: 'Ajustes', i: '⚙️', roles: ['admin'] },
 ]
 
@@ -155,6 +157,7 @@ function Nuts() {
               : actual?.k === 'produccion' ? <NutsProduccion {...props} />
               : actual?.k === 'planear' ? <NutsPlanear {...props} />
               : actual?.k === 'compras' ? <NutsCompras {...props} />
+              : actual?.k === 'redes' ? <MarcaRedes marca='nuts' cred={cred} color={CARAMELO} esAdmin />
               : actual ? <NutsAdmin {...props} seccion={actual.k} /> : null}
           </main>
         </div>
