@@ -15,6 +15,8 @@ function saludo() { const h = new Date(Date.now() - 5 * 36e5).getUTCHours(); ret
 const RAPIDAS = [
   { k: 'entrega', t: '📅 Fecha de despacho', fecha: true,
     texto: (num, f) => `¡${saludo()}!\n\nTenemos buenas noticias: tu pedido${num ? ' ' + num : ''} ya tiene fecha de despacho. Saldrá de nuestra fábrica el ${fechaLarga(f)}.\n\nAntes del despacho te escribiremos para coordinar todos los detalles. Mientras tanto, puedes ver cómo va tu pedido en cualquier momento en seguimiento.mrchester.com.co.\n\n¡Muchas gracias por confiar en nosotros y que tengas un feliz día!` },
+  { k: 'retraso', tema: 'entrega', t: '🙏 Disculpas por retraso', fecha: true, etiqueta: 'Nueva fecha de entrega',
+    texto: (num, f) => `${saludo()}.\n\nQueremos pedirte una sincera disculpa: tu pedido${num ? ' ' + num : ''} no va a estar listo en la fecha que te habíamos dado. Sabemos lo importante que es para ti y lamentamos mucho este retraso.\n\nTu nueva fecha de entrega es el ${fechaLarga(f)}.\n\nEstamos cuidando cada detalle para que tu sofá llegue tal como lo esperas, y antes de la entrega te escribiremos para coordinar todo. Puedes ver cómo va tu pedido en cualquier momento en seguimiento.mrchester.com.co.\n\nDe verdad, gracias por tu paciencia y tu comprensión.` },
 ]
 
 async function token() { const { data } = await supabase.auth.getSession(); return data?.session?.access_token || '' }
@@ -104,15 +106,15 @@ function Solicitud({ s, recargar }) {
           <div className='flex flex-wrap items-center gap-2'>
             <span className='text-xs font-semibold text-gray-500'>⚡ Respuestas rápidas:</span>
             {RAPIDAS.map(r => (
-              <button key={r.k} type='button' onClick={() => abrirRapida(r)} className={`rounded-full px-3 py-1 text-sm font-medium ${rapida?.k === r.k ? 'bg-gray-900 text-white' : s.tema === r.k ? 'border-2 border-amber-400 bg-amber-50 text-gray-800' : 'border border-gray-200 bg-white text-gray-700'}`}>{r.t}</button>
+              <button key={r.k} type='button' onClick={() => abrirRapida(r)} className={`rounded-full px-3 py-1 text-sm font-medium ${rapida?.k === r.k ? 'bg-gray-900 text-white' : s.tema === (r.tema || r.k) ? 'border-2 border-amber-400 bg-amber-50 text-gray-800' : 'border border-gray-200 bg-white text-gray-700'}`}>{r.t}</button>
             ))}
           </div>
           {rapida && (
             <div className='rounded-lg border border-amber-300 bg-amber-50 p-2 space-y-2'>
               {rapida.fecha && (
                 <label className='flex flex-wrap items-center gap-2 text-sm'>
-                  <span className='font-medium'>Fecha de despacho:</span>
-                  <input type='date' value={fecha} onChange={e => setFecha(e.target.value)} className='w-auto' aria-label='Fecha de despacho' />
+                  <span className='font-medium'>{rapida.etiqueta || 'Fecha de despacho'}:</span>
+                  <input type='date' value={fecha} onChange={e => setFecha(e.target.value)} className='w-auto' aria-label={rapida.etiqueta || 'Fecha de despacho'} />
                   {fecha && <span className='text-xs text-gray-600'>{fechaLarga(fecha)}</span>}
                 </label>
               )}
